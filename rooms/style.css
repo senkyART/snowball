@@ -57,3 +57,5 @@ details{position:relative}summary{display:flex;align-items:center}#meSlot{positi
 #build{flex:1}
 @media(max-height:500px){.cover{font-size:34px}}
 @media(max-width:500px){nav button,summary{padding:4px 10px;font-size:14px;white-space:nowrap}}
+@view-transition{navigation:auto}
+.home{align-self:flex-start;color:#17325c;font-weight:800;text-decoration:none;padding:4px 0}
