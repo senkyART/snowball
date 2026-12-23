@@ -23,11 +23,16 @@ async function enter(id) {
     $('meSlot').append($('me')); await refresh(); await connect();
   } catch (e) { fail(e); lobby(); }
 }
+let attempt = 0;
 async function connect() {
+  const run = ++attempt;
   clearTimeout(retry); retry = null;
   if (ch) { const old = ch; ch = null; await db.removeChannel(old); }
   if (!roomId) return;
-  await db.realtime.setAuth();
+  // Pass the token explicitly: supabase-js 2.45 does not look it up by itself here.
+  const {data:{session}} = await db.auth.getSession();
+  if (run !== attempt || !roomId) return; // a newer connect() took over
+  db.realtime.setAuth(session?.access_token);
   const c = db.channel('mp:' + roomId, {config:{private:true, presence:{key:me}, broadcast:{self:false}}});
   ch = c; status('Connecting…');
   c.on('presence', {event:'sync'}, () => { online = new Set(Object.keys(c.presenceState())); refresh(); })
@@ -37,10 +42,10 @@ async function connect() {
    .on('broadcast', {event:'hit'}, ({payload}) => land(payload))
    .on('broadcast', {event:'chat'}, ({payload}) => addChat(payload.name, payload.text))
    .on('broadcast', {event:'wave'}, ({payload}) => waved(payload.id, payload.name))
-   .subscribe(async s => {
+   .subscribe(async (s, err) => {
      if (c !== ch) return;
-     if (s === 'SUBSCRIBED') { status('Connected 🟢'); await c.track({at:Date.now()}); send('changed'); sendMove(); }
-     else { status('Reconnecting… 🟠'); retry ||= setTimeout(connect, 3000); }
+     if (s === 'SUBSCRIBED') { clearTimeout(retry); retry = null; status('Connected 🟢'); await c.track({at:Date.now()}); send('changed'); sendMove(); }
+     else { console.warn('Realtime:', s, err?.message); status('Reconnecting… 🟠'); retry ||= setTimeout(connect, 8000); }
    });
 }
 async function refresh() {
@@ -202,6 +207,8 @@ setInterval(async () => {
   try { if (!await rpc('mp_beat', {r:roomId})) return enter(roomId); await refresh(); sendMove(); }
   catch { status('Offline 🔴'); }
 }, 10000);
+// Phones and background tabs drop the socket: reconnect as soon as the player returns.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && roomId && ch?.state !== 'joined') connect(); });
 addEventListener('offline', () => status('Offline 🔴'));
 addEventListener('online', () => roomId && enter(roomId));
 (async () => {
