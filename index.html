@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Snowball Fight</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;overflow-x:hidden;background:linear-gradient(#0f2344,#4a75a8);color:#fff;font-family:system-ui,sans-serif;text-align:center}
+main{max-width:420px;margin:auto;padding:30px 16px}
+input,button{font:inherit;width:100%;border:0;border-radius:14px;padding:14px;margin:6px 0;background:#fff;color:#0f2344;text-align:center}
+button{background:#ffd966;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5}
+#ground{position:fixed;left:0;right:0;bottom:0;height:110px;z-index:6;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;height:calc(110px + env(safe-area-inset-bottom,0px))}
+main{padding-bottom:130px}
+</style></head><body>
+<main>
+<h1>❄️ Snowball Fight</h1>
+<p id="status">Connecting…</p>
+<button id="copy" disabled>Creating invite link…</button>
+<input id="link" readonly hidden aria-label="Invite link">
+<input id="name" maxlength="16" placeholder="Your name">
+<input id="msg" maxlength="80" placeholder="Message inside your snowball">
+<button id="go" disabled>Throw snowball ⚪</button>
+<button id="test">Test it on my screen 👀</button>
+<p id="note" aria-live="polite"></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const room=location.hash.slice(1);
+let conns=[];
+const cv=document.createElement('canvas');cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5';document.body.append(cv);
+const g=cv.getContext('2d');let W,H,msgs=[],sig=null,start=0;
+function size(){W=innerWidth;H=innerHeight;const r=devicePixelRatio||1;cv.width=W*r;cv.height=H*r;g.setTransform(r,0,0,r,0,0)}
+size();addEventListener('resize',size);
+const flake=y=>({x:Math.random()*W,y:y??Math.random()*H,r:.8+Math.random()*2,v:.4+Math.random(),p:Math.random()*7});
+const sky=Array.from({length:160},()=>flake());
+function points(text){const o=document.createElement('canvas');o.width=W;o.height=H;const c=o.getContext('2d');
+let f=Math.min(84,W/6),lines;
+for(;;f-=4){c.font=`800 ${f}px system-ui,sans-serif`;lines=[''];
+for(const w of text.split(/\s+/)){const i=lines.length-1,t=lines[i]?lines[i]+' '+w:w;if(c.measureText(t).width<W*.9||!lines[i])lines[i]=t;else lines.push(w)}
+if(f<=24||(lines.every(l=>c.measureText(l).width<W*.92)&&lines.length*f*1.2<H*.6))break}
+c.textAlign='center';c.textBaseline='middle';c.fillStyle='#000';
+const lh=f*1.2,top=H*.42-(lines.length-1)*lh/2;lines.forEach((l,i)=>c.fillText(l,W/2,top+i*lh));
+const d=c.getImageData(0,0,W,H).data,step=Math.max(2,Math.round(f/24)),pts=[];
+for(let y=0;y<H;y+=step)for(let x=0;x<W;x+=step)if(d[(y*W+x)*4+3]>128)pts.push([x,y]);
+return{pts,step,bottom:top+(lines.length-1)*lh+f*.9}}
+const puff=document.createElement('canvas');puff.width=puff.height=64;{const c=puff.getContext('2d'),q=c.createRadialGradient(32,32,0,32,32,32);
+q.addColorStop(0,'#fff');q.addColorStop(.5,'#fffffff0');q.addColorStop(.75,'#e8f4ff66');q.addColorStop(1,'#e8f4ff00');c.fillStyle=q;c.fillRect(0,0,64,64)}
+const snow=(x,y,r)=>g.drawImage(puff,x-r,y-r,r*2,r*2);
+const rnd=n=>(Math.random()-.5)*n;
+const F=600;let mx=0;addEventListener('pointermove',e=>mx=e.clientX/W-.5);
+function snow3(x,y,z,r,yaw){const cx=W/2,cy=H*.42,dx=x-cx,X=dx*Math.cos(yaw)-z*Math.sin(yaw),Z=dx*Math.sin(yaw)+z*Math.cos(yaw),k=F/Math.max(120,F+Z);
+g.globalAlpha=Math.max(.35,Math.min(1,k));snow(cx+X*k,cy+(y-cy)*k,r*k);g.globalAlpha=1}
+function explode(name,text){const{pts,step,bottom}=points(text||'SPLAT!'),x0=W/2,y0=H*.42;
+msgs=pts.flatMap(([tx,ty])=>(Math.min(innerWidth,innerHeight)<600?[0,20]:[0,14,28]).map(tz=>{const a=Math.random()*7,d=80+Math.random()*Math.min(W,H)*.6;return{tz,az:rnd(700),bz:-rnd(400),x0:x0+rnd(30),y0:y0+rnd(30),
+ax:x0+Math.cos(a)*d,ay:y0+Math.sin(a)*d,bx:tx-60-Math.random()*90,by:ty+rnd(120),tx:tx+rnd(step*.5),ty:ty+rnd(step*.5),
+r:step*(1+Math.random()*.5),dur:2400+(tx/W)*1100+Math.random()*500,p:Math.random()*7,v:.5+Math.random()}}));
+msgs.sort((a,b)=>b.tz-a.tz);
+sig={t:'from '+name,y:bottom+24};start=performance.now();document.querySelector('main').style.opacity=.06;
+setTimeout(()=>navigator.vibrate&&navigator.vibrate(150),600)}
+function fall(f){f.y+=f.v;f.x+=Math.sin(f.y/40+f.p)*.4;if(f.y>H+5){f.y=-5;f.x=Math.random()*W}}
+const ground=document.createElement('div');ground.id='ground';ground.title='Grab some snow and throw it up';document.body.append(ground);
+const pile=Array(41).fill(55);let held=null,away=null;
+function shade(x,y,r){const q=g.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);q.addColorStop(0,'#fff');q.addColorStop(.7,'#dbeaff');q.addColorStop(1,'#8fb0dc');g.fillStyle=q;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+ground.onpointerdown=e=>{e.preventDefault();ground.setPointerCapture(e.pointerId);held={x:e.clientX,y:e.clientY,r:20};
+const i=Math.round(e.clientX/W*40);for(let j=-3;j<=3;j++)if(pile[i+j]!==undefined)pile[i+j]=Math.max(15,pile[i+j]-(16-4*Math.abs(j)))};
+ground.onpointermove=e=>{if(held){held.x=e.clientX;held.y=e.clientY;held.r=Math.min(38,held.r+.4)}};
+ground.onpointercancel=()=>held=null;
+ground.onpointerup=()=>{if(!held)return;const b=held;held=null;if(b.y>H-170)return;document.activeElement.blur();
+const d={name:$('name').value.trim()||'A friend',text:$('msg').value.trim()},friends=conns.filter(c=>c.open);
+if(friends.length){away={...b,t:performance.now()};friends.forEach(c=>c.send(d));$('note').textContent='Snowball sent! ❄️'}else explode(d.name,d.text||'Hello!')};
+function drawGround(now){pile.forEach((h,i)=>pile[i]=h+(55+Math.sin(i*.7)*9-h)*.003);
+const q=g.createLinearGradient(0,H-80,0,H);q.addColorStop(0,'#fff');q.addColorStop(1,'#b9d2f0');g.fillStyle=q;g.beginPath();g.moveTo(0,H);pile.forEach((h,i)=>g.lineTo(i*W/40,H-h));g.lineTo(W,H);g.fill();
+if(held)shade(held.x,held.y,held.r);
+if(away){const k=(now-away.t)/600;if(k>=1)away=null;else shade(away.x+(W/2-away.x)*k,away.y-(away.y+60)*k,away.r*(1-k*.8))}}
+function frame(now){g.clearRect(0,0,W,H);sky.forEach(f=>{f.z??=Math.random()*900-250;fall(f);snow3(f.x,f.y,f.z,f.r*2,mx*.25)});
+if(sig){const t=now-start-600;
+if(t<0){const k=Math.max(0,1+t/600),y=H*.42+(1-k)*H*.55,r=10+k*k*k*95,q=g.createRadialGradient(W/2-r*.35,y-r*.35,r*.1,W/2,y,r);q.addColorStop(0,'#fff');q.addColorStop(.7,'#dbeaff');q.addColorStop(1,'#8fb0dc');g.fillStyle=q;g.beginPath();g.arc(W/2,y,r,0,7);g.fill()}
+else{if(t<450){g.globalAlpha=1-t/450;snow(W/2,H*.42,110+t*.5);g.globalAlpha=1}
+for(const f of msgs){const x=Math.min(1,t/f.dur),u=1-Math.pow(1-x,3),m=1-u,
+c0=m*m*m,c1=3*m*m*u,c2=3*m*u*u,c3=u*u*u,out=Math.max(0,t-8500)/1000,yaw=(Math.sin(t/900)*.22+mx*.5)*u;
+snow3(c0*f.x0+c1*f.ax+c2*f.bx+c3*f.tx+out*out*(30+Math.sin(f.p)*40),c0*f.y0+c1*f.ay+c2*f.by+c3*f.ty+out*out*f.v*110,c1*f.az+c2*f.bz+c3*f.tz,f.r*(f.tz?.9:1),yaw)}
+g.fillStyle='#fff';g.globalAlpha=Math.max(0,Math.min(1,(t-3000)/900,(9500-t)/900));g.font='600 18px system-ui,sans-serif';g.textAlign='center';g.fillText(sig.t,W/2,sig.y);g.globalAlpha=1;
+if(t>11500){msgs=[];sig=null;document.querySelector('main').style.opacity=1}}}
+drawGround(now);requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+document.querySelector('main').style.transition='opacity 1s';
+function status(){conns=conns.filter(c=>c.open);$('go').disabled=!conns.length;
+$('status').textContent=conns.length?`${conns.length} friend(s) connected 🎉`:'Waiting for a friend… keep this page open.'}
+function join(c){c.on('open',()=>{conns.push(c);status()});
+c.on('data',d=>{if(!d||typeof d.text!=='string')return;const n=String(d.name).slice(0,16),t=d.text.slice(0,80);explode(n,t);
+if(!room)conns.filter(o=>o!==c&&o.open).forEach(o=>o.send({name:n,text:t}))});
+c.on('close',status)}
+if(!window.Peer)$('copy').textContent='No link: connection library blocked',$('status').textContent='Could not load. Check your internet and refresh.';
+else{const peer=new Peer();
+peer.on('open',id=>{if(room){$('copy').hidden=true;$('status').textContent='Joining your friend…';join(peer.connect(room))}
+else{status();const link=location.href.split('#')[0]+'#'+id,c=$('copy'),box=$('link');
+box.value=link;box.hidden=false;c.disabled=false;c.textContent='Copy invite link';
+c.onclick=async()=>{box.focus();box.select();
+try{await navigator.clipboard.writeText(link);$('note').textContent='Link copied! Send it to your friend.'}
+catch(e){$('note').textContent='Press and hold (or Ctrl+C) on the link to copy it.'}
+if(location.protocol==='file:')$('note').textContent='This is a local file: deploy it first, or your friend cannot open the link.'}}});
+peer.on('connection',join);
+peer.on('error',()=>{$('status').textContent='Connection failed. Ask for a fresh link, or refresh.';if(!$('link').value)$('copy').textContent='No link: refresh the page'})}
+$('test').onclick=()=>document.activeElement.blur()||explode($('name').value.trim()||'you',$('msg').value.trim()||'Hello!');
+let last=0;
+$('go').onclick=()=>{document.activeElement.blur();if(Date.now()-last<1000)return;last=Date.now();
+const d={name:$('name').value.trim()||'A friend',text:$('msg').value.trim()};
+conns.filter(c=>c.open).forEach(c=>c.send(d));$('note').textContent='Snowball sent! ❄️';$('msg').value=''};
+</script></body></html>
