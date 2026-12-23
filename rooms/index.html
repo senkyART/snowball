@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kindred rooms</title>
+<style>body{font-family:system-ui;background:#f6efe2;color:#4a3b2a;max-width:520px;margin:auto;padding:16px}button,input,select{font:inherit;padding:8px;border-radius:10px;border:1px solid #c9b79a;margin:3px}
+#world{position:relative;height:300px;background:#cfe3b4;border-radius:16px;overflow:hidden;touch-action:none}.pl{position:absolute;text-align:center;translate:-50% -50%;transition:left .15s,top .15s;font-size:28px}.pl small{display:block;font-size:12px}.off{opacity:.4}</style></head><body>
+<p>Status: <b id="status">Loading…</b></p><p id="error" role="alert"></p>
+<input id="pname" placeholder="Your name" maxlength="20"><select id="avatar"><option>🦊</option><option>🐻</option><option>🐰</option><option>🐸</option></select>
+<div id="lobby"><h3>Create a room</h3><input id="rname" placeholder="Room name" maxlength="40"><input id="cap" type="number" value="8" min="2" max="16">
+<button id="priv">Private room</button><button id="pub">Public room</button><h3>Public rooms</h3><div id="list"></div></div>
+<div id="room" hidden><h3 id="title"></h3><input id="link" readonly><button id="copy">Copy invite link</button>
+<div id="world"></div><button id="wave">👋 Wave</button><button id="leave">Leave</button><button id="close" hidden>Close room</button><p id="event"></p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/rooms/config.js"></script><script src="/rooms/rooms.js"></script></body></html>
