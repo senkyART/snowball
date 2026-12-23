@@ -1,11 +1,28 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kindred rooms</title>
-<style>body{font-family:system-ui;background:#f6efe2;color:#4a3b2a;max-width:520px;margin:auto;padding:16px}button,input,select{font:inherit;padding:8px;border-radius:10px;border:1px solid #c9b79a;margin:3px}
-#world{position:relative;height:300px;background:#cfe3b4;border-radius:16px;overflow:hidden;touch-action:none}.pl{position:absolute;text-align:center;translate:-50% -50%;transition:left .15s,top .15s;font-size:28px}.pl small{display:block;font-size:12px}.off{opacity:.4}</style></head><body>
-<p>Status: <b id="status">Loading…</b></p><p id="error" role="alert"></p>
-<input id="pname" placeholder="Your name" maxlength="20"><select id="avatar"><option>🦊</option><option>🐻</option><option>🐰</option><option>🐸</option></select>
-<div id="lobby"><h3>Create a room</h3><input id="rname" placeholder="Room name" maxlength="40"><input id="cap" type="number" value="8" min="2" max="16">
-<button id="priv">Private room</button><button id="pub">Public room</button><h3>Public rooms</h3><div id="list"></div></div>
-<div id="room" hidden><h3 id="title"></h3><input id="link" readonly><button id="copy">Copy invite link</button>
-<div id="world"></div><button id="wave">👋 Wave</button><button id="leave">Leave</button><button id="close" hidden>Close room</button><p id="event"></p></div>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Kindred snow rooms</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/rooms/style.css"></head><body>
+<div id="scene" aria-hidden="true"><i class="moon"></i><i class="hill"></i><i class="cabin"></i><i class="ground"></i></div>
+<header><b id="title">❄️ Kindred snow rooms</b><span id="status">Loading…</span><p id="error" role="alert"></p></header>
+<div id="lobby" class="card">
+  <div id="meHome"><div id="me"><input id="pname" placeholder="Your name" maxlength="20" aria-label="Your name"><select id="avatar" aria-label="Avatar"><option>🦊</option><option>🐻</option><option>🐰</option><option>🐸</option><option>🐧</option></select></div></div>
+  <h3>Build a room</h3><input id="rname" placeholder="Room name" maxlength="40"><label>Players <input id="cap" type="number" value="8" min="2" max="16"></label>
+  <div class="row"><button id="priv">Private room</button><button id="pub">Public room</button></div>
+  <h3>Public rooms</h3><div id="list"></div>
+</div>
+<div id="room" hidden>
+  <nav><button id="copy">🔗 Invite</button><details><summary>🧣 Me</summary><div id="meSlot"></div></details><button id="leave">Leave</button><button id="close" hidden>Close room</button></nav>
+  <input id="link" readonly hidden aria-label="Invite link">
+  <ul id="who" aria-label="Players in this room"></ul>
+  <div id="stage"></div>
+  <p id="event" aria-live="polite"></p>
+  <div id="controls"><input id="inside" maxlength="30" placeholder="Secret message inside your snowball"><button id="make">⚪ Make snowball</button><button id="wave">👋 Wave</button></div>
+  <button id="chatOpen">💬<em id="badge" hidden></em></button>
+  <section id="chat" aria-label="Room chat"><div class="bar">Campfire chat<button id="chatMin" aria-label="Minimize chat">—</button></div><div id="log" aria-live="polite"></div>
+    <div class="row"><input id="say" maxlength="140" placeholder="Say something" enterkeyhint="send"><button id="sendChat">Send</button></div></section>
+</div>
+<canvas id="fx"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="/rooms/config.js"></script><script src="/rooms/rooms.js"></script></body></html>
+<script src="/rooms/config.js"></script><script src="/rooms/play.js"></script><script src="/rooms/rooms.js"></script></body></html>

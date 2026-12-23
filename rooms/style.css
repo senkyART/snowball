@@ -1,0 +1,52 @@
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:500 16px 'Baloo 2',system-ui,sans-serif;color:#17325c;background:linear-gradient(#0f2344,#4a75a8 45%,#a9c8ea)}
+#scene,#scene i,#fx{position:fixed;display:block}#scene{inset:0}
+#fx{inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+.moon{right:12%;top:12%;width:64px;height:64px;border-radius:50%;background:#fff6d5;box-shadow:0 0 60px 20px #fff2b055}
+.hill{left:-20%;right:-20%;top:30%;height:40%;border-radius:50% 50% 0 0;background:#c3daf2}
+.cabin{left:7%;top:27%;width:70px;height:50px;background:radial-gradient(circle,#ffd966 0 9px,#7a4a3a 10px);box-shadow:0 0 45px #ffd96688}
+.cabin:before{content:"";position:absolute;bottom:100%;left:-12px;border:47px solid transparent;border-top:0;border-bottom:32px solid #fff}
+.ground{left:0;right:0;top:40%;bottom:0;border-radius:45% 55% 0 0/40px;background:radial-gradient(ellipse at 20% 30%,#ffe9b066,#0000 40%),linear-gradient(#fff,#cfe2f8)}
+header{position:fixed;z-index:3;top:env(safe-area-inset-top);left:0;right:0;padding:6px 12px;color:#fff;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header b{font-size:20px;font-weight:800}header p{margin:0;color:#ffd0d8;width:100%}#status{font-size:13px}
+input,select,button,summary{font:inherit;min-height:44px;border:0;border-radius:16px;padding:8px 14px;background:#fff;color:#17325c;min-width:0}
+button,summary{background:#ffd966;font-weight:800;cursor:pointer;box-shadow:0 4px 0 #c99a2e;list-style:none}
+button:active{translate:0 3px;box-shadow:0 1px 0 #c99a2e}button:disabled{opacity:.5}
+.card{position:fixed;z-index:6;left:50%;top:56%;translate:-50% -50%;width:min(420px,94%);max-height:78%;overflow:auto;background:#fffffff0;border-radius:28px;padding:16px;display:flex;flex-direction:column;gap:8px;box-shadow:0 20px 50px #0f234455}
+.card input,.card select{border:2px solid #bcd4f0}h3{margin:6px 0 0}.row,#me{display:flex;gap:8px}.row>*,#me input{flex:1}#list button{width:100%;margin-bottom:8px}
+nav{position:fixed;z-index:7;top:calc(46px + env(safe-area-inset-top));right:8px;display:flex;gap:6px}
+details{position:relative}summary{display:flex;align-items:center}#meSlot{position:absolute;right:0;top:52px;width:250px;background:#fff;padding:8px;border-radius:18px}
+#link{position:fixed;z-index:6;top:calc(100px + env(safe-area-inset-top));right:8px;width:min(360px,90%)}
+#who{position:fixed;z-index:3;top:calc(100px + env(safe-area-inset-top));left:8px;right:8px;margin:0;padding:0;list-style:none;display:flex;gap:6px;overflow-x:auto}
+#who li{flex:none;background:#ffffffdd;border-radius:20px;padding:2px 10px;font-size:13px}
+#stage{position:fixed;z-index:4;left:0;right:0;top:calc(132px + env(safe-area-inset-top));bottom:calc(128px + env(safe-area-inset-bottom));touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+#stage:after{content:"Drag up from here to scoop and throw";position:absolute;left:0;right:0;bottom:0;height:16%;display:grid;place-items:end center;font-size:12px;border-bottom:8px dotted #fff;pointer-events:none}
+.pl{position:absolute;translate:-50% -50%;transition:left .35s,top .35s;text-align:center;pointer-events:none;width:100px}
+.pl .av{display:block;font-size:44px;line-height:1.1;animation:bob 2.4s ease-in-out infinite;filter:drop-shadow(0 8px 4px #17325c44)}
+.pl small{display:inline-block;background:#17325c;color:#fff;border-radius:10px;padding:0 8px;font-size:12px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pl.self small{background:#e5566d}.pl.off{opacity:.45}
+.pl.holding:after{content:"";position:absolute;right:12px;top:24px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#9dbbe3)}
+.pl.hit .av{animation:bonk .7s 2}.pl.hop .av{animation:hop .5s 2}
+.pl.hit:before{content:"";position:absolute;left:32px;top:-4px;width:36px;height:14px;border-radius:50% 50% 40% 40%;background:#fff;z-index:1;box-shadow:0 2px 3px #17325c55}
+.pl b{position:absolute;bottom:100%;left:50%;translate:-50%;background:#fff;border-radius:14px;padding:2px 10px;white-space:nowrap}
+@keyframes bob{50%{translate:0 -5px}}@keyframes bonk{25%{rotate:-28deg;scale:1.25 .75}60%{rotate:22deg}}@keyframes hop{50%{translate:0 -24px}}
+#controls{position:fixed;z-index:6;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px}
+#inside{flex:1 1 100%}#make{flex:2;min-height:56px;font-size:19px}#wave{flex:1}
+#event{position:fixed;z-index:6;left:8px;bottom:calc(132px + env(safe-area-inset-bottom));margin:0;background:#17325ce0;color:#fff;border-radius:14px;padding:2px 12px;pointer-events:none}#event:empty{display:none}
+#chat{position:fixed;z-index:8;display:flex;flex-direction:column;gap:6px;background:#fffffff5;border-radius:22px;padding:10px;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));height:38%;box-shadow:0 10px 30px #0f234455}
+.bar{display:flex;justify-content:space-between;align-items:center;font-weight:800}#log{flex:1;overflow:auto;overflow-wrap:anywhere;font-size:14px}#log p{margin:2px 0}#log b{color:#c0364f}
+#chatOpen{position:fixed;z-index:7;right:8px;bottom:calc(136px + env(safe-area-inset-bottom));width:56px;height:56px;font-size:24px;padding:0}
+#badge{position:absolute;top:-6px;right:-4px;background:#e5566d;color:#fff;border-radius:12px;font:800 13px system-ui;padding:2px 7px}
+.chatting #chatOpen,#room:not(.chatting) #chat{display:none}
+#room.chatting #stage{bottom:calc(38% + 14px)}.chatting #controls,.chatting #event{display:none}
+@media(min-width:760px),(orientation:landscape){
+ #chat{left:auto;width:min(310px,40%);height:min(360px,60%)}
+ #chatOpen{bottom:calc(8px + env(safe-area-inset-bottom))}
+ #controls,.chatting #controls{display:flex;right:auto;width:min(520px,56%)}.chatting #event{display:block}
+ #room.chatting #stage{bottom:calc(128px + env(safe-area-inset-bottom));right:min(326px,42%)}}
+@media(max-height:500px){
+ header p{width:auto}nav{top:4px}#who{top:50px}#link{top:54px}#stage,#room.chatting #stage{top:76px;bottom:64px}
+ #controls{flex-wrap:nowrap}#inside{flex:1}#make{flex:1;min-height:44px;font-size:15px}#wave{flex:none}#event{bottom:66px}
+ #chat{height:calc(100% - 64px)}.pl .av{font-size:32px}}
+@media(prefers-reduced-motion:reduce){.pl .av{animation:none}}
