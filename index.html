@@ -2,18 +2,33 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Snowball Fight</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
+<link rel="prefetch" href="/rooms/">
 <style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;overflow-x:hidden;background:linear-gradient(#0f2344,#4a75a8);color:#fff;font-family:system-ui,sans-serif;text-align:center}
-main{max-width:420px;margin:auto;padding:30px 16px}
-input,button{font:inherit;width:100%;border:0;border-radius:14px;padding:14px;margin:6px 0;background:#fff;color:#0f2344;text-align:center}
-button{background:#ffd966;font-weight:700;cursor:pointer}
-button:disabled{opacity:.5}
-#ground{position:fixed;left:0;right:0;bottom:0;height:110px;z-index:6;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;height:calc(110px + env(safe-area-inset-bottom,0px))}
-main{padding-bottom:130px}
-</style></head><body>
+@view-transition{navigation:auto}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;background:linear-gradient(#0f2344,#4a75a8 60%,#a9c8ea);color:#17325c;font:500 16px 'Baloo 2',system-ui,sans-serif;text-align:center}
+.moon,.cabin{position:fixed;z-index:-1}
+.moon{right:10%;top:9%;width:64px;height:64px;border-radius:50%;background:#fff6d5;box-shadow:0 0 60px 20px #fff2b055}
+.cabin{left:6%;bottom:110px;width:80px;height:58px;background:radial-gradient(circle,#ffd966 0 10px,#7a4a3a 11px);box-shadow:0 0 50px #ffd96688}
+.cabin:before{content:"";position:absolute;bottom:100%;left:-13px;border:53px solid transparent;border-top:0;border-bottom:36px solid #fff}
+main{position:fixed;left:50%;translate:-50% 0;top:12px;width:min(440px,94%);max-height:calc(100dvh - 135px);overflow:auto;padding:16px;background:#fffffff2;border-radius:28px;box-shadow:0 20px 50px #0f234466}
+h1{margin:0;font-size:34px;line-height:1.1}h2{font-size:17px;margin:14px 0 4px}p{margin:6px 0}
+input,button,.rooms{display:block;font:inherit;width:100%;min-height:46px;border:2px solid #bcd4f0;border-radius:16px;padding:8px 14px;margin:8px 0;background:#fff;color:#17325c;text-align:center}
+button,.rooms{border:0;background:#ffd966;font-weight:800;cursor:pointer;box-shadow:0 4px 0 #c99a2e;text-decoration:none}
+.rooms{background:#e5566d;color:#fff;box-shadow:0 4px 0 #a93449;font-size:20px;padding:14px}
+button:active,.rooms:active{translate:0 3px;box-shadow:none}button:disabled{opacity:.5}
+#ground{position:fixed;left:0;right:0;bottom:0;z-index:6;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;height:calc(110px + env(safe-area-inset-bottom,0px))}
+@media(min-width:760px){main{width:760px;display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center;padding:24px;top:max(12px,calc(50% - 280px))}h2{margin-top:0}}
+</style></head><body><i class="moon"></i><i class="cabin"></i>
 <main>
+<section>
 <h1>❄️ Snowball Fight</h1>
+<p>Grab some snow, hit your friends and collect stars.</p>
+<a class="rooms" id="rooms" href="/rooms/">Play in the snow rooms</a>
+</section>
+<section>
+<h2>Or send one friend a snowball</h2>
 <p id="status">Connecting…</p>
 <button id="copy" disabled>Creating invite link…</button>
 <input id="link" readonly hidden aria-label="Invite link">
@@ -22,6 +37,7 @@ main{padding-bottom:130px}
 <button id="go" disabled>Throw snowball ⚪</button>
 <button id="test">Test it on my screen 👀</button>
 <p id="note" aria-live="polite"></p>
+</section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
@@ -107,4 +123,7 @@ let last=0;
 $('go').onclick=()=>{document.activeElement.blur();if(Date.now()-last<1000)return;last=Date.now();
 const d={name:$('name').value.trim()||'A friend',text:$('msg').value.trim()};
 conns.filter(c=>c.open).forEach(c=>c.send(d));$('note').textContent='Snowball sent! ❄️';$('msg').value=''};
+// Carry the name over to the snow rooms.
+try{$('name').value=localStorage.getItem('mp_pname')||''}catch{}
+$('name').addEventListener('change',()=>{try{localStorage.setItem('mp_pname',$('name').value)}catch{}});
 </script></body></html>
