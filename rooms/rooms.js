@@ -2,10 +2,39 @@ const $ = id => document.getElementById(id);
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let me, roomId = null, ch = null, retry = null, members = [], online = new Set(), pos = {x:20+Math.random()*60, y:25+Math.random()*45}, others = {};
 let holding = false, drag = null, unread = 0, lastThrow = 0, lastChat = 0;
-const els = new Map(), FLIGHT = 650;
+const els = new Map(), FLIGHT = 650, COST = 3;
+let score = 0, placing = false, walls = [];
+// Boxes are in stage percentages, so cover is the same on every screen size.
+const COVER = [{x:30,y:48,w:5,h:24,icon:'🌲'}, {x:70,y:52,w:5,h:24,icon:'⛄'}];
+const inBox = (p,b) => Math.abs(p.x-b.x) < b.w/2 && Math.abs(p.y-b.y) < b.h/2;
+function outside(p) { const b = COVER.find(b => inBox(p,b)); return b ? {x:b.x + (p.x < b.x ? -1 : 1)*(b.w/2+2), y:p.y} : p; }
+// First point where the straight line from a to z runs into cover, or null.
+function blocker(a, z) {
+  const boxes = [...COVER, ...walls].filter(b => !inBox(a,b));
+  for (let i=1; i<=200; i++) {
+    const p = {x:a.x+(z.x-a.x)*i/200, y:a.y+(z.y-a.y)*i/200};
+    if (boxes.some(b => inBox(p,b))) return p;
+  }
+  return null;
+}
+function box(b, cls) {
+  const el = document.createElement('div'); el.className = cls; el.textContent = b.icon || '';
+  Object.assign(el.style, {left:b.x-b.w/2+'%', top:b.y-b.h/2+'%', width:b.w+'%', height:b.h+'%'});
+  $('stage').append(el); return el;
+}
+COVER.forEach(b => box(b, 'cover'));
+function addWall(p) {
+  const w = {x:clamp(p.x,0,100), y:clamp(p.y,0,100), w:4, h:28};
+  w.el = box(w, 'wall'); walls.push(w);
+  setTimeout(() => { w.el.remove(); walls = walls.filter(o => o !== w); }, 5000);
+}
+function setScore(v) {
+  score = v; try { sessionStorage.setItem('pts_'+roomId, v); } catch {}
+  $('build').disabled = score < COST; sendMove(); draw();
+}
 const clamp = (v,a=4,b=96) => Math.min(b, Math.max(a, Number(v) || 50));
 const myName = () => $('pname').value.trim() || 'Guest';
-const sendMove = () => send('move', {id:me, ...pos, h:holding});
+const sendMove = () => send('move', {id:me, ...pos, h:holding, s:score});
 const toast = t => { $('event').textContent = t; clearTimeout(toast.t); toast.t = setTimeout(() => $('event').textContent = '', 2500); };
 const MSG = {not_found:'This invitation link is invalid.', closed:'This room is closed.', expired:'This invitation has expired.', full:'This room is full.'};
 const fail = e => $('error').textContent = e ? MSG[e.message] || e.message : '';
@@ -18,7 +47,8 @@ async function enter(id) {
   fail();
   try {
     await rpc('mp_join', {r:id, ...profile()});
-    roomId = id; history.replaceState(null, '', '?room=' + id);
+    roomId = id; try { score = Number(sessionStorage.getItem('pts_'+id)) || 0; } catch {}
+    $('build').disabled = score < COST; pos = outside(pos); history.replaceState(null, '', '?room=' + id);
     $('lobby').hidden = true; $('room').hidden = false; $('link').value = location.href;
     $('meSlot').append($('me')); await refresh(); await connect();
   } catch (e) { fail(e); lobby(); }
@@ -37,7 +67,8 @@ async function connect() {
   ch = c; status('Connecting…');
   c.on('presence', {event:'sync'}, () => { online = new Set(Object.keys(c.presenceState())); refresh(); })
    .on('broadcast', {event:'changed'}, () => { refresh(); sendMove(); })
-   .on('broadcast', {event:'move'}, ({payload}) => { others[payload.id] = {x:clamp(payload.x), y:clamp(payload.y), h:!!payload.h}; draw(); })
+   .on('broadcast', {event:'move'}, ({payload}) => { others[payload.id] = {x:clamp(payload.x), y:clamp(payload.y), h:!!payload.h, s:Number(payload.s) || 0}; draw(); })
+   .on('broadcast', {event:'wall'}, ({payload}) => addWall(payload))
    .on('broadcast', {event:'throw'}, ({payload}) => fly(payload))
    .on('broadcast', {event:'hit'}, ({payload}) => land(payload))
    .on('broadcast', {event:'chat'}, ({payload}) => addChat(payload.name, payload.text))
@@ -81,9 +112,10 @@ function draw() {
     el.querySelector('small').textContent = (p.host ? '👑 ' : '') + p.name + (p.user_id === me ? ' (you)' : '');
   }
   for (const [id, el] of els) if (!members.some(p => p.user_id === id)) { el.remove(); els.delete(id); }
-  $('who').replaceChildren(...members.map(p => {
+  const pts = p => p.user_id === me ? score : others[p.user_id]?.s || 0;
+  $('who').replaceChildren(...[...members].sort((a,b) => pts(b)-pts(a)).map(p => {
     const li = document.createElement('li');
-    li.textContent = `${here(p) ? '🟢' : '⚪'} ${p.host ? '👑 ' : ''}${p.name}`; return li;
+    li.textContent = `${here(p) ? '🟢' : '⚪'} ${p.host ? '👑 ' : ''}${p.name} ⭐${pts(p)}`; return li;
   }));
 }
 function react(id, cls, text) {
@@ -100,10 +132,12 @@ function fly(t) { Fx.throw(...px(where(t.from)), ...px({x:clamp(t.x,0,100), y:cl
 function land(h) {
   const [x,y] = px(h.victim ? where(h.victim) : {x:clamp(h.x,0,100), y:clamp(h.y,0,100)});
   Fx.splat(x, y);
+  if (h.blocked) toast('Blocked by cover! 🛡️');
+  if (h.from !== me && others[h.from]) { others[h.from].s = Number(h.s) || 0; draw(); }
   const v = members.find(p => p.user_id === h.victim);
   if (!v) return;
   react(h.victim, 'hit', ['Brrr! 🥶','Oof! 😵','Hey! 😂','Splat! 🤭'][h.face % 4 || 0]);
-  toast(`${String(h.by).slice(0,20)} hit ${v.name}!`);
+  toast(`${String(h.by).slice(0,20)} hit ${v.name}! +1⭐`);
   if (h.msg) Fx.say(String(h.msg).slice(0,30));
   if (h.victim === me) navigator.vibrate?.(150);
 }
@@ -111,13 +145,14 @@ function land(h) {
 function throwAt(to) {
   if (!holding || ch?.state !== 'joined' || Date.now() - lastThrow < 700) return;
   lastThrow = Date.now();
-  const t = {from:me, ...to}, msg = $('inside').value.trim(), room = roomId;
+  const start = {...pos}, t = {from:me, ...(blocker(start,to) || to)}, msg = $('inside').value.trim(), room = roomId;
   setHolding(false); $('inside').value = ''; send('throw', t); fly(t);
   setTimeout(() => {
     if (room !== roomId) return;
-    const [x,y] = px(to);
-    const v = members.find(p => { const [a,b] = px(where(p.user_id)); return p.user_id !== me && here(p) && Math.hypot(a-x, b-y) < 48; });
-    const h = {...to, victim:v?.user_id || null, by:myName(), msg, face:Math.random()*4 | 0};
+    const stop = blocker(start,to), end = stop || to, [x,y] = px(end);
+    const v = !stop && members.find(p => { const [a,b] = px(where(p.user_id)); return p.user_id !== me && here(p) && Math.hypot(a-x, b-y) < 48; });
+    if (v) setScore(score + 1);
+    const h = {...end, from:me, s:score, blocked:!!stop, victim:v?.user_id || null, by:myName(), msg, face:Math.random()*4 | 0};
     send('hit', h); land(h);
   }, FLIGHT);
 }
@@ -143,7 +178,7 @@ function sayIt() {
   lastChat = Date.now(); send('chat', {name:myName(), text}); addChat(myName(), text); $('say').value = '';
 }
 async function lobby() {
-  roomId = null; members = []; others = {}; holding = false;
+  roomId = null; members = []; others = {}; holding = false; placing = false; walls.forEach(w => w.el.remove()); walls = [];
   draw(); $('log').replaceChildren(); $('meHome').append($('me')); $('link').hidden = true;
   $('title').textContent = '❄️ Kindred snow rooms'; openChat(false);
   history.replaceState(null, '', location.pathname);
@@ -175,6 +210,7 @@ $('copy').onclick = async () => {
 };
 $('wave').onclick = () => { send('wave', {id:me, name:myName()}); waved(me, myName()); };
 $('make').onclick = () => setHolding(true);
+$('build').onclick = () => { if (score >= COST) { placing = true; toast('Tap the snow to place your wall'); } };
 $('chatOpen').onclick = () => openChat(true);
 $('chatMin').onclick = () => openChat(false);
 $('sendChat').onclick = sayIt;
@@ -187,7 +223,11 @@ const guide = e => { const [x0,y0] = px(pos); Fx.aim({x0, y0, x1:e.clientX, y1:e
 $('stage').onpointerdown = e => {
   if (!e.isPrimary) return;
   const at = point(e), scoop = at.y > 84;
-  if (!holding && !scoop) { pos = {x:clamp(at.x,8,92), y:clamp(at.y,10,82)}; sendMove(); return draw(); }
+  if (placing) {
+    if (ch?.state !== 'joined' || score < COST) return;
+    placing = false; setScore(score - COST); addWall(at); return send('wall', at);
+  }
+  if (!holding && !scoop) { pos = outside({x:clamp(at.x,8,92), y:clamp(at.y,10,82)}); sendMove(); return draw(); }
   if (!holding) setHolding(true);
   drag = {scoop}; $('stage').setPointerCapture(e.pointerId); guide(e);
 };
@@ -220,5 +260,13 @@ addEventListener('online', () => roomId && enter(roomId));
   }
   me = session.user.id;
   const id = new URLSearchParams(location.search).get('room');
-  if (id) enter(id); else lobby();
+  if (!id) return lobby();
+  if ($('pname').value.trim()) return enter(id);
+  // New friend from an invite link: ask for a name before joining.
+  status('Almost there'); $('lobby').classList.add('joining'); $('join').hidden = $('joinTitle').hidden = false;
+  $('join').onclick = () => {
+    if (!$('pname').value.trim()) return $('pname').focus();
+    try { localStorage.setItem('mp_pname', $('pname').value); localStorage.setItem('mp_avatar', $('avatar').value); } catch {}
+    $('lobby').classList.remove('joining'); $('join').hidden = $('joinTitle').hidden = true; enter(id);
+  };
 })();

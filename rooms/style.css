@@ -50,3 +50,10 @@ details{position:relative}summary{display:flex;align-items:center}#meSlot{positi
  #controls{flex-wrap:nowrap}#inside{flex:1}#make{flex:1;min-height:44px;font-size:15px}#wave{flex:none}#event{bottom:66px}
  #chat{height:calc(100% - 64px)}.pl .av{font-size:32px}}
 @media(prefers-reduced-motion:reduce){.pl .av{animation:none}}
+.card.joining>:not(#meHome,#join,#joinTitle){display:none}
+.cover,.wall{position:absolute;pointer-events:none;z-index:1}
+.cover{display:grid;place-items:center;font-size:56px}
+.wall{border-radius:10px;background:repeating-linear-gradient(#fff 0 14px,#a9c6ea 14px 16px);box-shadow:0 4px 10px #17325c66}
+#build{flex:1}
+@media(max-height:500px){.cover{font-size:34px}}
+@media(max-width:500px){nav button,summary{padding:4px 10px;font-size:14px;white-space:nowrap}}
