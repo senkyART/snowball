@@ -131,3 +131,4 @@ nav small,#actions small,#emotes small,#chatOpen small{font-size:10px;line-heigh
 @media(max-height:500px){#dock{max-width:calc(100% - 270px)}#wallet{font-size:11px}#wallet b{font-size:13px}#buy .ico{display:none}.step img{width:48px;height:48px}.place1 img{width:56px;height:56px}.place1 span{height:36px}.place2 span{height:28px}.place3 span{height:22px}}
 #hud{width:230px}#round span,#round b{white-space:nowrap}
 @media(max-height:500px){#hud{width:200px}}
+#round.final{background:#ffe1e8;border:2px solid #e5466d}#round.final b{color:#c0264f;font-size:16px;animation:beat 1s infinite}@keyframes beat{50%{scale:1.15}}

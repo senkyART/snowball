@@ -10,7 +10,7 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {realtime: {pa
 let myId, roomId = null, ch = null, retry = null, attempt = 0, online = new Set();
 let state = null, stateAt = 0, loading = null, again = false, selected = 'ball', unread = 0, lastChat = 0, lastEmote = 0;
 let ammo = 0, lastThrow = 0, lastScoop = 0, shownRound = null, shownWin = null;
-let card = null, endedAt = 0, pictures = {};
+let card = null, endedAt = 0, pictures = {}, finalRound = null;
 // How losing looks in each season.
 const OUT = {winter: ['froze solid', 'froze solid'], spring: ['are stuck in a bubble', 'is stuck in a bubble'], summer: ['are soaked through', 'is soaked through'], autumn: ['are buried in leaves', 'is buried in leaves']};
 const outText = id => id === myId ? `You ${OUT[state.room.season][0]}!` : `${nameOf(id)} ${OUT[state.room.season][1]}!`;
@@ -109,6 +109,9 @@ function apply(s) {
   const r = s.room, teams = r.mode === 'team';
   s.players.forEach(p => { p.host = p.id === r.host; p.here = p.id === myId || online.has(p.id); p.teams = teams; p.health = r.mode !== 'score'; });
   ammo = s.me.ammo;
+  const countdown = r.mode === 'last' && r.playing && r.endsIn != null;
+  if (countdown && finalRound !== r.round) { finalRound = r.round; setTimeout(() => { if (state?.room.playing) { banner('Final countdown! 60 seconds', 2600); sfx.play('win'); } }, shownRound === r.round ? 2700 : 0); }
+  $('round').classList.toggle('final', countdown);
   const first = shownRound === null, over = !r.playing && r.mode !== 'free';
   const justEnded = over && !first && shownWin !== r.round;
   if (justEnded) endedAt = Date.now();
@@ -293,7 +296,7 @@ async function enter(id) {
     }
     roomId = id; history.replaceState(null, '', '?room=' + id);
     $('lobby').hidden = true; $('room').hidden = false; $('link').value = location.href;
-    $('meSlot').append($('me')); shownRound = shownWin = null; endedAt = 0; $('wallet').dataset.pts = '';
+    $('meSlot').append($('me')); shownRound = shownWin = finalRound = null; endedAt = 0; $('wallet').dataset.pts = '';
     apply(s); game.start(); await connect();
   } catch (e) { fail(e); lobby(); }
 }

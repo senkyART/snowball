@@ -98,9 +98,15 @@ declare room mp_rooms; alive_n int; teams int; timeup boolean; w text; wteam int
 begin
  select * into room from mp_rooms where id=r;
  if not room.playing or room.mode='free' then return; end if;
- timeup:=room.ends_at<=clock_timestamp();
+ timeup:=coalesce(room.ends_at<=clock_timestamp(),false);
  select count(*),count(distinct p.team) into alive_n,teams from mp_players p join mp_members m using(room_id,user_id)
   where p.room_id=r and p.round=room.round and p.alive;
+ -- Last Player Standing has no clock until a knockout leaves three or fewer standing; then 60 seconds.
+ if room.mode='last' and room.ends_at is null and alive_n between 2 and 3
+  and exists(select 1 from mp_players where room_id=r and round=room.round and not alive and taken>=30) then
+  update mp_rooms set ends_at=clock_timestamp()+interval '60 seconds' where id=r;
+  return;
+ end if;
  if not timeup and not (room.mode='last' and alive_n<=1) and not (room.mode='team' and teams<=1) then return; end if;
 
  if room.mode='team' then
@@ -302,7 +308,7 @@ begin
  nseason:=case when gseason<>'auto' then gseason when room.rotate then seasons[array_position(seasons,room.season)%4+1] else room.season end;
  update mp_rooms set mode=gmode, season=nseason, rotate=(gseason='auto'), round=round+1, playing=true, winner=null,
    starts_at=clock_timestamp()+interval '3 seconds',
-   ends_at=case gmode when 'free' then null when 'score' then clock_timestamp()+interval '183 seconds' else clock_timestamp()+interval '303 seconds' end
+   ends_at=case when gmode in('free','last') then null when gmode='score' then clock_timestamp()+interval '183 seconds' else clock_timestamp()+interval '303 seconds' end
   where id=r;
  insert into mp_players(room_id,user_id) select r,user_id from mp_members where room_id=r on conflict do nothing;
  update mp_players p set round=room.round+1, alive=true, hits=0, taken=0, score=0, streak=0, ammo=3,

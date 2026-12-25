@@ -15,7 +15,7 @@ Until `game.sql` has been run, invite links fall back to the older 2D room (`roo
 
 - `game.sql` decides throws (range, cover, ammo, cooldowns), hits, points, purchases and round results.
   Clients only ask. Movement is sent over Realtime Broadcast; the database keeps a coarse, speed-limited copy for checking hits.
-- Modes: Free Play, Last Player Standing (out at 30 hits), Team Battle, Score Challenge (3 minutes).
+- Modes: Free Play, Last Player Standing (out at 30 hits; a 60-second countdown once a knockout leaves 3 or fewer), Team Battle, Score Challenge (3 minutes).
 - Points: hit 10, long shot +5, first splat +5, three in a row +15, round win +50.
 
 ## Controls

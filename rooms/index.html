@@ -4,7 +4,7 @@
 <title>Kindred season games</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 10 10%22><circle cx=%225%22 cy=%225%22 r=%224%22 fill=%22%23e5566d%22/></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/rooms/style.css?v=7">
+<link rel="stylesheet" href="/rooms/style.css?v=8">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
 </head><body>
 <canvas id="view" aria-label="3D playground"></canvas>
@@ -44,7 +44,7 @@
   <section id="wardrobe" class="panel" hidden aria-label="Your character"><h3>Your character<button id="wardrobeClose" aria-label="Close">✕</button></h3><div id="meSlot"></div></section>
   <section id="menu" class="panel" hidden aria-label="Game menu">
     <div id="hostBox">
-      <label>Mode <select id="mode"><option value="free">Free Play</option><option value="last">Last Player Standing</option><option value="team">Team Battle</option><option value="score">Score Challenge (3 min)</option></select></label>
+      <label>Mode <select id="mode"><option value="free">Free Play</option><option value="last">Last Player Standing (countdown at final 3)</option><option value="team">Team Battle</option><option value="score">Score Challenge (3 min)</option></select></label>
       <label>Season <select id="season"><option value="winter">Winter</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="auto">Change every round</option></select></label>
       <button id="start">Start new round</button>
     </div>
@@ -76,5 +76,5 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="/rooms/config.js"></script>
-<script type="module" src="/rooms/main.js?v=7"></script>
+<script type="module" src="/rooms/main.js?v=8"></script>
 </body></html>
