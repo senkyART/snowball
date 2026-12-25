@@ -1,29 +1,73 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<title>Kindred snow rooms</title>
+<title>Kindred season games</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>❄️</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/rooms/style.css?v=3"></head><body>
-<div id="scene" aria-hidden="true"><i class="moon"></i><i class="hill"></i><i class="cabin"></i><i class="ground"></i></div>
-<header><b id="title">❄️ Kindred snow rooms</b><span id="status">Loading…</span><p id="error" role="alert"></p></header>
+<link rel="stylesheet" href="/rooms/style.css?v=4">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head><body>
+<canvas id="view" aria-label="3D playground"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<header><b id="title">❄️ Kindred season games</b><span id="status">Loading…</span><p id="error" role="alert"></p></header>
+
 <div id="lobby" class="card">
   <a class="home" href="/">← Home</a>
-  <h3 id="joinTitle" hidden>What’s your name?</h3><div id="meHome"><div id="me"><input id="pname" placeholder="Your name" maxlength="20" aria-label="Your name"><select id="avatar" aria-label="Avatar"><option>🦊</option><option>🐻</option><option>🐰</option><option>🐸</option><option>🐧</option></select></div></div>
-  <button id="join" hidden>Join the snow fight</button><h3>Build a room</h3><input id="rname" placeholder="Room name" maxlength="40"><label>Players <input id="cap" type="number" value="8" min="2" max="16"></label>
+  <h3 id="joinTitle" hidden>What’s your name?</h3>
+  <div id="meHome"><div id="me"><input id="pname" placeholder="Your name" maxlength="20" aria-label="Your name"><select id="avatar" aria-label="Character"><option value="🦊">🦊 Fox</option><option value="🐻">🐻 Bear</option><option value="🐰">🐰 Bunny</option><option value="🐸">🐸 Frog</option><option value="🐧">🐧 Penguin</option></select></div></div>
+  <button id="join" hidden>Join the game</button>
+  <h3>Build a room</h3><input id="rname" placeholder="Room name" maxlength="40"><label>Players <input id="cap" type="number" value="8" min="2" max="16"></label>
   <div class="row"><button id="priv">Private room</button><button id="pub">Public room</button></div>
   <h3>Public rooms</h3><div id="list"></div>
 </div>
+
 <div id="room" hidden>
-  <nav><button id="copy">🔗 Invite</button><details><summary>🧣 Me</summary><div id="meSlot"></div></details><button id="leave">Leave</button><button id="close" hidden>Close room</button></nav>
+  <nav>
+    <button id="copy" title="Copy invite link">🔗<span> Invite</span></button>
+    <button id="boardBtn" title="Scoreboard">🏆</button>
+    <button id="shopBtn" title="Shop">🛍️</button>
+    <button id="menuBtn" title="Game menu">⚙️</button>
+  </nav>
   <input id="link" readonly hidden aria-label="Invite link">
-  <ul id="who" aria-label="Players in this room"></ul>
-  <div id="stage"></div>
+  <div id="hud">
+    <div id="round"><span id="seasonTag"></span><b id="clock"></b></div>
+    <div id="health" title="Hits taken"><i id="hp"></i><span id="hpText"></span></div>
+    <div id="stats"></div>
+  </div>
   <p id="event" aria-live="polite"></p>
-  <div id="controls"><input id="inside" maxlength="30" placeholder="Secret message inside your snowball"><button id="make">⚪ Make snowball</button><button id="build" disabled>🧱 Wall 3⭐</button><button id="wave">👋 Wave</button></div>
-  <button id="chatOpen">💬<em id="badge" hidden></em></button>
-  <section id="chat" aria-label="Room chat"><div class="bar">Campfire chat<button id="chatMin" aria-label="Minimize chat">—</button></div><div id="log" aria-live="polite"></div>
+  <p id="banner" aria-live="assertive"></p>
+
+  <section id="board" class="panel" hidden aria-label="Scoreboard"></section>
+  <section id="shop" class="panel" hidden aria-label="Shop"></section>
+  <section id="menu" class="panel" hidden aria-label="Game menu">
+    <div id="hostBox">
+      <label>Mode <select id="mode"><option value="free">Free Play</option><option value="last">Last Player Standing</option><option value="team">Team Battle</option><option value="score">Score Challenge (3 min)</option></select></label>
+      <label>Season <select id="season"><option value="winter">❄️ Winter</option><option value="spring">🌸 Spring</option><option value="summer">☀️ Summer</option><option value="autumn">🍂 Autumn</option><option value="auto">🔁 Change every round</option></select></label>
+      <button id="start">Start new round</button>
+    </div>
+    <p id="guestNote">The host picks the mode and season.</p>
+    <div id="meSlot"></div>
+    <label><input type="checkbox" id="mute"> Mute sounds</label>
+    <label>Graphics <select id="quality"><option value="auto">Auto</option><option value="low">Battery saver</option><option value="high">High</option></select></label>
+    <p class="help">Move: WASD / arrows or joystick. Throw: click or drag on the ground, release. Space jumps, R scoops.</p>
+    <div class="row"><button id="leave">Leave</button><button id="close" hidden>Close room</button></div>
+  </section>
+
+  <div id="stick" aria-label="Move"><i></i></div>
+  <div id="actions">
+    <button id="jump" title="Jump (Space)">⤴️</button>
+    <button id="scoop" title="Scoop (R)">✋<b id="ammo">3</b></button>
+    <button id="emoteBtn" title="Emotes">😄</button>
+  </div>
+  <div id="emotes" hidden><button data-e="wave">👋</button><button data-e="happy">🎉</button><button data-e="laugh">😂</button><button data-e="sad">😢</button><button data-e="love">❤️</button></div>
+  <div id="belt" role="toolbar" aria-label="Projectiles and abilities"></div>
+
+  <button id="chatOpen" title="Chat">💬<em id="badge" hidden></em></button>
+  <section id="chat" aria-label="Room chat"><div class="bar">Chat<button id="chatMin" aria-label="Minimize chat">—</button></div><div id="log" aria-live="polite"></div>
     <div class="row"><input id="say" maxlength="140" placeholder="Say something" enterkeyhint="send"><button id="sendChat">Send</button></div></section>
 </div>
-<canvas id="fx"></canvas>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="/rooms/config.js"></script><script src="/rooms/play.js?v=3"></script><script src="/rooms/rooms.js?v=3"></script></body></html>
+<script src="/rooms/config.js"></script>
+<script type="module" src="/rooms/main.js?v=4"></script>
+</body></html>

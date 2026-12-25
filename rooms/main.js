@@ -1,0 +1,363 @@
+// Lobby, auth, rooms, Realtime and the HUD. The database (game.sql) decides every score.
+import {createGame} from './game.js';
+import {SEASONS} from './world.js';
+import * as sfx from './sfx.js';
+
+const $ = id => document.getElementById(id);
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {realtime: {params: {eventsPerSecond: 30}}});
+let myId, roomId = null, ch = null, retry = null, attempt = 0, online = new Set();
+let state = null, stateAt = 0, loading = null, again = false, selected = 'ball', unread = 0, lastChat = 0, lastEmote = 0;
+let ammo = 0, lastThrow = 0, lastScoop = 0, shownRound = null, shownWin = null;
+
+const ITEMS = {
+  ice:    {icon: '🧊', name: 'Freeze shot', cost: 30, throws: true, info: 'Target crawls for 5 seconds. 10s cooldown.'},
+  double: {icon: '✌️', name: 'Double shot', cost: 15, throws: true, info: 'Two at once, side by side. 5s cooldown.'},
+  boom:   {icon: '💥', name: 'Explosive', cost: 25, throws: true, info: 'Splashes everyone in a wide circle. 8s cooldown.'},
+  fast:   {icon: '⚡', name: 'Extra-fast', cost: 10, throws: true, info: 'Nearly twice the speed. 4s cooldown.'},
+  giant:  {icon: '🔵', name: 'Giant', cost: 35, throws: true, info: 'Huge and counts as 2 hits. 12s cooldown.'},
+  boost:  {icon: '👟', name: 'Speed boost', cost: 20, info: 'Run faster for 8 seconds. 20s cooldown.'},
+  shield: {icon: '🛡️', name: 'Shield', cost: 30, info: 'Blocks every hit for 6 seconds. 25s cooldown.'},
+};
+const MODES = {free: 'Free Play', last: 'Last Standing', team: 'Team Battle', score: 'Score Challenge'};
+const MSG = {not_found: 'This invitation link is invalid.', closed: 'This room is closed.', expired: 'This invitation has expired.', full: 'This room is full.',
+  not_enough_points: 'Not enough points yet. Land some hits!', bag_full: 'You already carry 9 of these.', not_owned: 'Buy it in the shop first 🛍️', cooling_down: 'Still cooling down…',
+  no_ammo: 'Empty hands! Press ✋ or walk to a pile.', not_playing: 'Wait for the round to start.', eliminated: 'You are out until the next round.',
+  host_only: 'Only the host can do that.', need_two: 'This mode needs at least 2 players.'};
+const fail = e => $('error').textContent = e ? MSG[e.message] || e.message : '';
+const status = t => $('status').textContent = t;
+const toast = t => { $('event').textContent = t; clearTimeout(toast.t); toast.t = setTimeout(() => $('event').textContent = '', 2600); };
+const oops = e => toast(MSG[e.message] || e.message);
+const profile = () => ({pname: $('pname').value, pavatar: $('avatar').value});
+async function rpc(fn, args) { const {data, error} = await db.rpc(fn, args); if (error) throw error; return data; }
+const send = (event, payload = {}) => { if (ch?.state === 'joined') ch.send({type: 'broadcast', event, payload: {...payload, id: myId}}); };
+const nameOf = id => state?.players.find(p => p.id === id)?.name || 'Someone';
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+const net = {
+  get id() { return myId; },
+  ammo: () => ammo,
+  ammoKind: () => selected,
+  send,
+  savePos: (x, z) => { if (roomId) rpc('mp_pos', {r: roomId, nx: x, nz: z}).catch(() => {}); },
+  closePanels: () => closePanels(),
+  throwAt(from, to) {
+    if (!state || Date.now() - lastThrow < 650) return false;
+    const r = state.room;
+    if (!r.playing || r.startsIn - (Date.now() - stateAt) > 0) return toast(MSG.not_playing), false;
+    if (ammo < 1) return toast(MSG.no_ammo), false;
+    if (selected !== 'ball' && !(state.me.inv[selected] > 0)) return toast(MSG.not_owned), false;
+    lastThrow = Date.now(); ammo--; drawBelt();
+    const room = roomId, kind = selected;
+    rpc('mp_throw', {r: room, nx: from.x, nz: from.z, tx: to.x, tz: to.z, kind})
+      .then(list => { if (room !== roomId) return; game.throwShots(myId, list, true); send('throw', {list}); if (kind !== 'ball') refresh(); })
+      .catch(e => { oops(e); refresh(); });
+    return true;
+  },
+  scoop() {
+    if (!roomId || ammo >= 6 || Date.now() - lastScoop < 650) return;
+    lastScoop = Date.now(); sfx.play('scoop');
+    rpc('mp_reload', {r: roomId, nx: game.me.x, nz: game.me.z}).then(n => { ammo = n; drawBelt(); }).catch(oops);
+  },
+  atPile() { if (ammo < 6) net.scoop(); },
+  reportHit(shot, victim, x = null, z = null) {
+    const room = roomId;
+    if (!room) return;
+    rpc('mp_hit', {t: shot, victim, nx: x, nz: z}).then(h => {
+      if (!h.hit || room !== roomId) return;
+      showHit(h); send('hit', {h});
+    }).catch(() => {});
+  },
+  pick(i) { const b = $('belt').children[i]; if (b) b.click(); },
+};
+const game = createGame(net);
+
+function showHit(h) {
+  game.hitFx(h);
+  if (h.shield) return;
+  const by = h.by === myId ? 'You' : nameOf(h.by), victim = h.victim === myId ? 'you' : nameOf(h.victim);
+  toast(`${by} hit ${victim}! +${h.gain}⭐ ${(h.bonus || []).join(' ')}`);
+  if (h.by === myId) sfx.play('point');
+  if (h.out) banner(h.victim === myId ? '💫 You fainted! Back next round.' : `💫 ${nameOf(h.victim)} is out!`, 2600);
+  refresh();
+}
+function banner(text, ms) { $('banner').textContent = text; clearTimeout(banner.t); if (ms) banner.t = setTimeout(() => $('banner').textContent = '', ms); }
+
+// ---------- state ----------
+// One request at a time; anything that changes meanwhile triggers exactly one more.
+function refresh() {
+  if (!roomId) return Promise.resolve();
+  if (loading) { again = true; return loading; }
+  const id = roomId;
+  loading = rpc('mp_state', {r: id}).then(s => { if (id === roomId) apply(s); })
+    .catch(e => {
+      if (id !== roomId) return;
+      if (e.message === 'closed') { fail(e); lobby(); }
+      else if (e.message === 'not_member') enter(id);
+      else console.warn(e.message);
+    })
+    .finally(() => { loading = null; if (again) { again = false; refresh(); } });
+  return loading;
+}
+function apply(s) {
+  state = s; stateAt = Date.now();
+  const r = s.room, teams = r.mode === 'team';
+  s.players.forEach(p => { p.host = p.id === r.host; p.here = p.id === myId || online.has(p.id); p.teams = teams; p.health = r.mode !== 'score'; });
+  ammo = s.me.ammo;
+  const mine0 = s.players.find(p => p.id === myId);
+  if (mine0 && !mine0.alive && mine0.taken < 30 && r.playing && shownRound !== r.round) toast('👀 Watching: you play from the next round');
+  game.setSeason(r.season); game.setPlayers(s.players);
+  $('title').textContent = `${r.name} · ${s.players.length}/${r.max}`;
+  $('close').hidden = r.host !== myId;
+  $('hostBox').hidden = r.host !== myId; $('guestNote').hidden = r.host === myId;
+  if (document.activeElement !== $('mode') && $('menu').hidden) { $('mode').value = r.mode; $('season').value = r.rotate ? 'auto' : r.season; }
+  if (shownRound !== null && r.round !== shownRound) { closePanels(); banner(''); }
+  shownRound = r.round;
+  const win = r.playing ? null : r.round;
+  if (win !== null && win !== shownWin) {
+    banner(`🏆 ${r.winner} wins!`); sfx.play('win');
+    const mine = s.players.find(p => p.id === myId);
+    game.emote(myId, r.winner === mine?.name || (teams && r.winner.startsWith(mine?.team ? 'Blue' : 'Red')) ? 'happy' : 'sad');
+  }
+  if (win === null && shownWin !== null) banner('');
+  shownWin = win;
+  draw();
+}
+function draw() {
+  if (!state) return;
+  const r = state.room, me = state.players.find(p => p.id === myId), S = SEASONS[r.season];
+  $('seasonTag').textContent = `${S.icon} ${MODES[r.mode]}`;
+  const max = 30, taken = me?.taken || 0, k = Math.max(0, 1 - taken / max);
+  $('health').hidden = r.mode === 'score';
+  $('hp').style.width = (r.mode === 'free' ? 100 - (taken % max) / max * 100 : k * 100) + '%';
+  $('hp').style.background = k > .5 || r.mode === 'free' ? '#3fbf55' : k > .2 ? '#f0a22e' : '#e5466d';
+  $('hpText').textContent = r.mode === 'free' ? `Hit ${taken} times` : `${taken} / ${max} hits`;
+  const rank = [...state.players].sort((a, b) => b.score - a.score || a.taken - b.taken).findIndex(p => p.id === myId) + 1;
+  $('stats').textContent = `⭐ ${state.me.points} to spend · ${me?.score || 0} pts · 🎯 ${me?.hits || 0} · #${rank}`;
+  drawBelt(); drawClock();
+  if (!$('board').hidden) drawBoard();
+  if (!$('shop').hidden) drawShop();
+}
+function drawClock() {
+  if (!state) return;
+  const r = state.room, ago = Date.now() - stateAt, wait = Math.ceil((r.startsIn - ago) / 1000);
+  if (r.playing && wait > 0) { banner(`Round starts in ${wait}…`); drawClock.counting = true; }
+  else if (drawClock.counting) { drawClock.counting = false; banner('GO!', 900); }
+  if (!r.playing) $('clock').textContent = 'Round over';
+  else if (r.endsIn == null) $('clock').textContent = '∞';
+  else {
+    const left = Math.max(0, Math.ceil((r.endsIn - ago) / 1000));
+    $('clock').textContent = `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`;
+    if (!left) refresh();
+  }
+}
+function drawBelt() {
+  if (!state) return;
+  const S = SEASONS[state.room.season], ago = Date.now() - stateAt;
+  if (selected !== 'ball' && !(state.me.inv[selected] > 0)) selected = 'ball'; // last charge used up
+  const list = [['ball', {icon: state.room.season === 'winter' ? '⚪' : state.room.season === 'summer' ? '🎈' : state.room.season === 'spring' ? '🌸' : '🌰', name: S.ball, throws: true}], ...Object.entries(ITEMS)];
+  if ($('belt').children.length !== list.length) $('belt').replaceChildren(...list.map(([k]) => el('button', {type: 'button', onclick: () => use(k)})));
+  list.forEach(([k, item], i) => {
+    const b = $('belt').children[i], n = k === 'ball' ? ammo : state.me.inv[k] || 0;
+    const cool = Math.ceil(((state.me.cool[k] || 0) - ago) / 1000);
+    const label = cool > 0 ? cool + 's' : k === 'ball' ? '×' + n : n ? '×' + n : item.cost + '⭐';
+    if (b.dataset.k !== item.icon + label) { b.dataset.k = item.icon + label; b.replaceChildren(item.icon, el('small', {textContent: label})); }
+    b.title = item.name; b.setAttribute('aria-label', `${item.name} ${label}`);
+    b.classList.toggle('on', selected === k); b.classList.toggle('empty', !n);
+  });
+  $('ammo').textContent = ammo;
+}
+async function use(k) {
+  sfx.unlock();
+  if (!state) return;
+  if (k !== 'ball' && !(state.me.inv[k] > 0)) { openPanel('shop'); return; }
+  if (k === 'ball' || ITEMS[k].throws) { selected = selected === k ? 'ball' : k; return drawBelt(); }
+  try { await rpc('mp_use', {r: roomId, item: k}); toast(`${ITEMS[k].icon} ${ITEMS[k].name}!`); send('changed'); await refresh(); }
+  catch (e) { oops(e); }
+}
+const heading = (text, id) => el('h3', {}, text, el('button', {textContent: '✕', onclick: () => $(id).hidden = true}));
+function drawBoard() {
+  const r = state.room;
+  const rows = [...state.players].sort((a, b) => b.score - a.score || a.taken - b.taken).map((p, i) => el('tr', {className: p.id === myId ? 'self' : ''},
+    ...[i + 1, `${p.host ? '👑 ' : ''}${p.avatar} ${p.name}${r.mode === 'team' ? (p.team ? ' 🔵' : ' 🔴') : ''}${p.alive ? '' : ' 💫'}${p.here ? '' : ' 💤'}`, p.score, p.hits, p.taken, p.total].map(v => el('td', {textContent: v}))));
+  const head = el('tr', {}, ...['#', 'Player', 'Score', '🎯', '💢', 'Total'].map(t => el('th', {textContent: t})));
+  $('board').replaceChildren(heading('🏆 Scoreboard', 'board'), el('table', {}, head, ...rows),
+    el('p', {className: 'help', textContent: `🎯 hits landed · 💢 times hit · Your lifetime: ${state.me.total}⭐, ${state.me.hits} hits, ${state.me.taken} times hit, ${state.me.wins} round wins`}),
+    el('p', {className: 'help', textContent: 'Hit 10 · long shot +5 · first splat +5 · 3 in a row +15 · round win +50'}));
+}
+function drawShop() {
+  $('shop').replaceChildren(heading(`🛍️ Shop · ${state.me.points}⭐`, 'shop'), ...Object.entries(ITEMS).map(([k, i]) =>
+    el('div', {className: 'item'},
+      el('div', {}, el('b', {textContent: `${i.icon} ${i.name} ×${state.me.inv[k] || 0}`}), el('small', {textContent: i.info})),
+      el('button', {textContent: `${i.cost}⭐`, disabled: state.me.points < i.cost, onclick: async e => {
+        e.target.disabled = true;
+        try { await rpc('mp_buy', {r: roomId, item: k}); sfx.play('point'); if (i.throws) selected = k; await refresh(); }
+        catch (err) { oops(err); drawShop(); }
+      }}))),
+    el('p', {className: 'help', textContent: 'Points are earned by playing. No real money, ever.'}));
+}
+const PANELS = ['board', 'shop', 'menu'];
+function closePanels() { PANELS.forEach(p => $(p).hidden = true); $('emotes').hidden = true; }
+function openPanel(name) {
+  const open = $(name).hidden; closePanels(); $(name).hidden = !open;
+  if (open && state) { if (name === 'board') drawBoard(); if (name === 'shop') drawShop(); }
+}
+
+// ---------- rooms and Realtime ----------
+async function enter(id) {
+  fail();
+  try {
+    await rpc('mp_join', {r: id, ...profile()});
+    let s;
+    try { s = await rpc('mp_state', {r: id}); }
+    catch (e) {
+      // game.sql has not been run on this Supabase project yet: keep invite links working with the 2D room.
+      if (e.code === 'PGRST202') return location.replace('/rooms/classic.html?room=' + id);
+      throw e;
+    }
+    roomId = id; history.replaceState(null, '', '?room=' + id);
+    $('lobby').hidden = true; $('room').hidden = false; $('link').value = location.href;
+    $('meSlot').append($('me')); shownRound = shownWin = null;
+    apply(s); game.start(); await connect();
+  } catch (e) { fail(e); lobby(); }
+}
+async function connect() {
+  const run = ++attempt;
+  clearTimeout(retry); retry = null;
+  if (ch) { const old = ch; ch = null; await db.removeChannel(old); }
+  if (!roomId) return;
+  // Pass the token explicitly: supabase-js 2.45 does not look it up by itself here.
+  const {data: {session}} = await db.auth.getSession();
+  if (run !== attempt || !roomId) return; // a newer connect() took over
+  db.realtime.setAuth(session?.access_token);
+  const c = db.channel('mp:' + roomId, {config: {private: true, presence: {key: myId}, broadcast: {self: false}}});
+  ch = c; status('Connecting…');
+  const on = (event, fn) => c.on('broadcast', {event}, ({payload}) => fn(payload));
+  c.on('presence', {event: 'sync'}, () => { online = new Set(Object.keys(c.presenceState())); refresh(); });
+  on('changed', () => { refresh(); game.greet(); });
+  on('move', p => game.remoteMove(p));
+  on('throw', p => { if (Array.isArray(p.list)) game.throwShots(p.id, p.list, false); });
+  on('hit', p => showHit(p.h));
+  on('emote', p => game.emote(p.id, p.e));
+  on('chat', p => addChat(p.id, p.text));
+  c.subscribe(async (s, err) => {
+    if (c !== ch) return;
+    if (s === 'SUBSCRIBED') { clearTimeout(retry); retry = null; status('🟢'); await c.track({at: Date.now()}); send('changed'); game.greet(); refresh(); }
+    else { console.warn('Realtime:', s, err?.message); status('Reconnecting… 🟠'); retry ||= setTimeout(connect, 8000); }
+  });
+}
+async function lobby() {
+  roomId = null; state = null; online = new Set(); selected = 'ball';
+  game.clear(); closePanels(); banner(''); openChat(false);
+  $('log').replaceChildren(); $('meHome').append($('me')); $('link').hidden = true;
+  $('title').textContent = '❄️ Kindred season games'; history.replaceState(null, '', location.pathname);
+  $('room').hidden = true; $('lobby').hidden = false;
+  game.setSeason('winter'); game.start();
+  await connect(); status('In lobby'); list();
+}
+async function list() {
+  if (roomId || !myId) return;
+  try {
+    const rooms = await rpc('mp_public');
+    $('list').replaceChildren(...rooms.map(r => el('button', {textContent: `${r.name} (${r.players}/${r.max_players})`, disabled: r.players >= r.max_players, onclick: () => enter(r.id)})));
+    if (!rooms.length) $('list').textContent = 'No public rooms yet.';
+  } catch (e) { fail(e); }
+}
+async function create(pub) {
+  fail(); sfx.unlock();
+  try { await enter(await rpc('mp_create', {rname: $('rname').value, pub, cap: Number($('cap').value) || 8, ...profile()})); }
+  catch (e) { fail(e); }
+}
+
+// ---------- chat ----------
+function addChat(id, text) {
+  const p = state?.players.find(p => p.id === id);
+  $('log').append(el('p', {}, el('b', {textContent: `${p?.avatar || '🙂'} ${p?.name || 'Guest'}: `}), String(text).slice(0, 140)));
+  if ($('log').children.length > 100) $('log').firstChild.remove();
+  $('log').scrollTop = $('log').scrollHeight;
+  game.say(id, '💬 ' + String(text).slice(0, 24), 2.5);
+  if (!$('room').classList.contains('chatting')) { $('badge').textContent = ++unread; $('badge').hidden = false; }
+}
+function openChat(open) {
+  $('room').classList.toggle('chatting', open);
+  if (open) { unread = 0; $('badge').hidden = true; $('log').scrollTop = $('log').scrollHeight; }
+}
+function sayIt() {
+  const text = $('say').value.trim();
+  if (!text || Date.now() - lastChat < 500) return;
+  if (ch?.state !== 'joined') return toast('Not connected yet. Try again in a moment.');
+  lastChat = Date.now(); send('chat', {text}); addChat(myId, text); $('say').value = '';
+}
+
+// ---------- buttons ----------
+$('priv').onclick = () => create(false);
+$('pub').onclick = () => create(true);
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('link').value); $('link').hidden = true; toast('Invite link copied!'); }
+  catch { $('link').hidden = false; $('link').select(); toast('Copy the link shown above.'); }
+};
+$('boardBtn').onclick = () => openPanel('board');
+$('shopBtn').onclick = () => openPanel('shop');
+$('menuBtn').onclick = () => openPanel('menu');
+$('jump').onpointerdown = () => game.jump();
+$('scoop').onclick = () => { sfx.unlock(); net.scoop(); };
+$('emoteBtn').onclick = () => $('emotes').hidden = !$('emotes').hidden;
+for (const b of $('emotes').children) b.onclick = () => {
+  $('emotes').hidden = true;
+  if (Date.now() - lastEmote < 800) return;
+  lastEmote = Date.now(); send('emote', {e: b.dataset.e}); game.emote(myId, b.dataset.e);
+};
+$('start').onclick = async () => {
+  $('start').disabled = true;
+  try { await rpc('mp_start', {r: roomId, gmode: $('mode').value, gseason: $('season').value}); closePanels(); send('changed'); await refresh(); }
+  catch (e) { oops(e); }
+  $('start').disabled = false;
+};
+$('mute').checked = sfx.isMuted(); $('mute').onchange = () => sfx.setMuted($('mute').checked);
+try { $('quality').value = localStorage.getItem('mp_quality') || 'auto'; } catch {}
+$('quality').onchange = () => { try { localStorage.setItem('mp_quality', $('quality').value); } catch {} game.setQuality($('quality').value); };
+$('chatOpen').onclick = () => openChat(true);
+$('chatMin').onclick = () => openChat(false);
+$('sendChat').onclick = sayIt;
+$('say').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) sayIt(); };
+$('leave').onclick = async () => { try { await rpc('mp_leave', {r: roomId}); send('changed'); await lobby(); } catch (e) { fail(e); } };
+$('close').onclick = async () => { try { await rpc('mp_close', {r: roomId}); send('changed'); await lobby(); } catch (e) { fail(e); } };
+for (const k of ['pname', 'avatar']) {
+  try { $(k).value = localStorage.getItem('mp_' + k) || $(k).value; } catch {}
+  $(k).onchange = async () => {
+    try { localStorage.setItem('mp_' + k, $(k).value); } catch {}
+    if (roomId) { try { await rpc('mp_join', {r: roomId, ...profile()}); send('changed'); await refresh(); } catch (e) { oops(e); } }
+  };
+}
+setInterval(drawClock, 250);
+setInterval(() => { if (roomId && !document.hidden) { drawBelt(); refresh(); } }, 3000);
+setInterval(async () => {
+  if (!roomId) return list();
+  try { if (!await rpc('mp_beat', {r: roomId})) return enter(roomId); }
+  catch { status('Offline 🔴'); }
+}, 10000);
+// Phones and background tabs drop the socket: reconnect as soon as the player returns.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && roomId) { if (ch?.state !== 'joined') connect(); refresh(); } });
+addEventListener('offline', () => status('Offline 🔴'));
+addEventListener('online', () => roomId && enter(roomId));
+
+game.setSeason('winter'); game.setQuality($('quality').value); game.start();
+(async () => {
+  let {data: {session}} = await db.auth.getSession();
+  if (!session) {
+    const {data, error} = await db.auth.signInAnonymously();
+    if (error) { status('Not signed in'); return fail(error); }
+    session = data.session;
+  }
+  myId = session.user.id;
+  const id = new URLSearchParams(location.search).get('room');
+  if (!id) return lobby();
+  if ($('pname').value.trim()) return enter(id);
+  // New friend from an invite link: ask for a name before joining.
+  status('Almost there'); $('lobby').classList.add('joining'); $('join').hidden = $('joinTitle').hidden = false;
+  $('join').onclick = () => {
+    if (!$('pname').value.trim()) return $('pname').focus();
+    sfx.unlock();
+    try { localStorage.setItem('mp_pname', $('pname').value); localStorage.setItem('mp_avatar', $('avatar').value); } catch {}
+    $('lobby').classList.remove('joining'); $('join').hidden = $('joinTitle').hidden = true; enter(id);
+  };
+})();
