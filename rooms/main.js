@@ -2,6 +2,8 @@
 import {createGame} from './game.js';
 import {SEASONS} from './world.js';
 import * as sfx from './sfx.js';
+import {icon, decorate} from './icons.js';
+import {portraits, SPECIES} from './chars.js';
 
 const $ = id => document.getElementById(id);
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {realtime: {params: {eventsPerSecond: 30}}});
@@ -155,12 +157,13 @@ function drawBelt() {
   const S = SEASONS[state.room.season], ago = Date.now() - stateAt;
   if (selected !== 'ball' && !(state.me.inv[selected] > 0)) selected = 'ball'; // last charge used up
   const list = [['ball', {short: {winter: 'Snow', spring: 'Bubble', summer: 'Balloon', autumn: 'Acorn'}[state.room.season], name: S.ball, throws: true}], ...Object.entries(ITEMS)];
+  const art = k => k === 'ball' ? {winter: 'snow', spring: 'bubble', summer: 'balloon', autumn: 'acorn'}[state.room.season] : k;
   if ($('belt').children.length !== list.length) $('belt').replaceChildren(...list.map(([k]) => el('button', {type: 'button', onclick: () => use(k)})));
   list.forEach(([k, item], i) => {
     const b = $('belt').children[i], n = k === 'ball' ? ammo : state.me.inv[k] || 0;
     const cool = Math.ceil(((state.me.cool[k] || 0) - ago) / 1000);
     const label = cool > 0 ? cool + 's' : k === 'ball' ? '×' + n : n ? '×' + n : item.cost + ' pts';
-    if (b.dataset.k !== item.short + label) { b.dataset.k = item.short + label; b.replaceChildren(item.short, el('small', {textContent: label})); }
+    if (b.dataset.k !== art(k) + label) { b.dataset.k = art(k) + label; b.innerHTML = icon(art(k)); b.append(el('b', {textContent: item.short}), el('small', {textContent: label})); }
     b.title = item.name; b.setAttribute('aria-label', `${item.name} ${label}`);
     b.classList.toggle('on', selected === k); b.classList.toggle('empty', !n);
   });
@@ -187,7 +190,7 @@ function drawBoard() {
 function drawShop() {
   $('shop').replaceChildren(heading(`Shop · ${state.me.points} pts`, 'shop'), ...Object.entries(ITEMS).map(([k, i]) =>
     el('div', {className: 'item'},
-      el('div', {}, el('b', {textContent: `${i.name} ×${state.me.inv[k] || 0}`}), el('small', {textContent: i.info})),
+      el('span', {className: 'art', innerHTML: icon(k)}), el('div', {}, el('b', {textContent: `${i.name} ×${state.me.inv[k] || 0}`}), el('small', {textContent: i.info})),
       el('button', {textContent: `${i.cost} pts`, disabled: state.me.points < i.cost, onclick: async e => {
         e.target.disabled = true;
         try { await rpc('mp_buy', {r: roomId, item: k}); sfx.play('point'); if (i.throws) selected = k; await refresh(); }
@@ -195,7 +198,7 @@ function drawShop() {
       }}))),
     el('p', {className: 'help', textContent: 'Points are earned by playing. No real money, ever.'}));
 }
-const PANELS = ['board', 'shop', 'menu'];
+const PANELS = ['board', 'shop', 'menu', 'wardrobe'];
 function closePanels() { PANELS.forEach(p => $(p).hidden = true); $('emotes').hidden = true; }
 function openPanel(name) {
   const open = $(name).hidden; closePanels(); $(name).hidden = !open;
@@ -298,6 +301,8 @@ $('copy').onclick = async () => {
 $('boardBtn').onclick = () => openPanel('board');
 $('shopBtn').onclick = () => openPanel('shop');
 $('menuBtn').onclick = () => openPanel('menu');
+$('meBtn').onclick = () => openPanel('wardrobe');
+$('wardrobeClose').onclick = closePanels;
 $('jump').onpointerdown = () => game.jump();
 $('scoop').onclick = () => { sfx.unlock(); net.scoop(); };
 $('emoteBtn').onclick = () => $('emotes').hidden = !$('emotes').hidden;
@@ -328,6 +333,18 @@ for (const k of ['pname', 'avatar']) {
     if (roomId) { try { await rpc('mp_join', {r: roomId, ...profile()}); send('changed'); await refresh(); } catch (e) { oops(e); } }
   };
 }
+decorate();
+// Character picker: each card is a snapshot of the real 3D character.
+const picker = document.querySelector('.picker');
+function markPick() { for (const b of picker.children) b.setAttribute('aria-checked', String(b.dataset.a === $('avatar').value)); }
+if (!SPECIES[$('avatar').value]) $('avatar').value = '🦊';
+const pictures = portraits();
+picker.replaceChildren(...Object.entries(SPECIES).map(([key, s]) => {
+  const b = el('button', {type: 'button', onclick: () => { $('avatar').value = key; markPick(); $('avatar').onchange(); }},
+    el('img', {src: pictures[key] || '', alt: ''}), el('small', {textContent: s.name}));
+  b.dataset.a = key; b.setAttribute('role', 'radio'); return b;
+}));
+markPick();
 setInterval(drawClock, 250);
 setInterval(() => { if (roomId && !document.hidden) { drawBelt(); refresh(); } }, 3000);
 setInterval(async () => {

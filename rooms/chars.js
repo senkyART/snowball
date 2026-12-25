@@ -16,11 +16,13 @@ const dropMat = new THREE.MeshBasicMaterial({color: '#6fc8ff'});
 const starMat = new THREE.MeshBasicMaterial({color: '#ffe14d'});
 
 export const SPECIES = {
-  '🦊': {fur: '#f08a3c', belly: '#fff1dd', ear: 'point', nose: '#3a2418', tail: true},
-  '🐻': {fur: '#9a6440', belly: '#e8c9a0', ear: 'round', nose: '#2c1a10'},
-  '🐰': {fur: '#eee6ee', belly: '#ffd3df', ear: 'long', nose: '#e5768d', tail: true},
-  '🐸': {fur: '#62c45a', belly: '#e9f8b5', ear: 'eyes', nose: null},
-  '🐧': {fur: '#35456b', belly: '#ffffff', ear: null, nose: '#ffa82e'},
+  '🦊': {name: 'Fox', fur: '#f08a3c', belly: '#fff1dd', ear: 'point', nose: '#3a2418', tail: true},
+  '🐻': {name: 'Bear', fur: '#9a6440', belly: '#e8c9a0', ear: 'round', nose: '#2c1a10'},
+  '🐰': {name: 'Bunny', fur: '#eee6ee', belly: '#ffd3df', ear: 'long', nose: '#e5768d', tail: true},
+  '🐸': {name: 'Frog', fur: '#62c45a', belly: '#e9f8b5', ear: 'eyes', nose: null},
+  '🐧': {name: 'Penguin', fur: '#35456b', belly: '#ffffff', ear: null, nose: '#ffa82e'},
+  '🐱': {name: 'Kitty', fur: '#b9b4cc', belly: '#ffffff', ear: 'point', nose: '#ff8fab', tail: true, whiskers: true},
+  '🐼': {name: 'Panda', fur: '#ffffff', belly: '#f4f4f8', ear: 'round', earColor: '#2b2b38', limb: '#2b2b38', patch: '#2b2b38', nose: '#2b2b38'},
 };
 const SCARF = ['#e5566d', '#3d9be0', '#ffcc33', '#8d6adf', '#2fbf93', '#ff8243'];
 
@@ -52,22 +54,25 @@ export function makeCharacter(avatar, id) {
   part(head, G.ball, '#c4485a', 0, -.19, .39, .08, .025, .03);
   for (const x of [-1, 1]) {
     if (s.ear === 'point') { const e = part(head, G.cone, s.fur, x * .25, .4, 0, .15, .34, .1); e.rotation.z = -x * .3; }
-    if (s.ear === 'round') { part(head, G.ball, s.fur, x * .3, .33, 0, .15, .15, .09); part(head, G.ball, s.belly, x * .3, .33, .06, .08, .08, .05); }
+    if (s.ear === 'round') { part(head, G.ball, s.earColor || s.fur, x * .3, .33, 0, .15, .15, .09); part(head, G.ball, s.earColor || s.belly, x * .3, .33, .06, .08, .08, .05); }
     if (s.ear === 'long') { const e = joint(head, x * .17, .3, -.02); e.rotation.z = -x * .18; part(e, G.cap, s.fur, 0, .32, 0, .1, .22, .07); part(e, G.cap, s.belly, 0, .32, .05, .05, .19, .03); }
     part(head, G.ball, '#ff9db0', x * .29, -.08, .29, .07, .05, .03);
+    if (s.patch) part(head, G.ball, s.patch, x * .18, .05, .32, .12, .14, .06).rotation.z = x * .5;
+    if (s.whiskers) for (const y of [-.06, -.13]) part(head, G.ball, '#5b566e', x * .34, y, .32, .13, .008, .008).rotation.z = x * (y + .09) * 4;
   }
+  if (s.patch) for (const x of [-.17, .17]) part(head, G.ball, '#ffffff', x + .02, .09, .41, .02);
   const arms = [-1, 1].map(x => {
     const a = joint(hips, x * .42, .55, 0);
-    part(a, G.cap, s.fur, x * .03, -.22, 0, .11, .17, .11);
+    part(a, G.cap, s.limb || s.fur, x * .03, -.22, 0, .11, .17, .11);
     return a;
   });
   const legs = [-1, 1].map(x => {
     const l = joint(body, x * .2, .55, 0);
-    part(l, G.cap, s.fur, 0, -.24, 0, .13, .14, .13);
-    part(l, G.ball, avatar === '🐧' ? '#ffa82e' : s.belly, 0, -.49, .08, .16, .09, .23);
+    part(l, G.cap, s.limb || s.fur, 0, -.24, 0, .13, .14, .13);
+    part(l, G.ball, avatar === '🐧' ? '#ffa82e' : s.limb || s.belly, 0, -.49, .08, .16, .09, .23);
     return l;
   });
-  if (s.tail) part(hips, G.ball, avatar === '🦊' ? s.fur : '#ffffff', 0, .1, -.46, .2, avatar === '🦊' ? .2 : .18, avatar === '🦊' ? .4 : .18);
+  if (s.tail) part(hips, G.ball, avatar === '🐰' ? '#ffffff' : s.fur, 0, .1, -.46, .2, avatar === '🦊' ? .2 : .18, avatar === '🦊' ? .4 : .18);
   if (avatar === '🦊') part(hips, G.ball, '#ffffff', 0, .1, -.8, .11);
 
   const held = part(arms[1], G.ball, '#ffffff', .05, -.48, .1, .15); held.visible = false;
@@ -114,4 +119,23 @@ export function makeCharacter(avatar, id) {
     if (drops.visible) drops.children.forEach((d, i) => d.position.y = 1.8 - ((time * 1.6 + i * .37) % 1) * 1.6);
   };
   return c;
+}
+
+// Small head-and-shoulders pictures for the picker, rendered once with a throwaway renderer.
+export function portraits() {
+  const out = {};
+  try {
+    const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+    renderer.setSize(128, 128);
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .1, 20);
+    camera.position.set(0, 1.85, 4.3); camera.lookAt(0, 1.55, 0);
+    const sun = new THREE.DirectionalLight('#fff', 1.6); sun.position.set(-2, 4, 5);
+    scene.add(new THREE.HemisphereLight('#fff', '#b9b0c8', 2), sun);
+    for (const key of Object.keys(SPECIES)) {
+      const c = makeCharacter(key, 'preview'); c.animate(0, 0, 0, 1); c.root.rotation.y = -.25;
+      scene.add(c.root); renderer.render(scene, camera); out[key] = renderer.domElement.toDataURL(); scene.remove(c.root);
+    }
+    renderer.dispose(); renderer.forceContextLoss();
+  } catch (e) { console.warn('portraits', e.message); }
+  return out;
 }
