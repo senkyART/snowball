@@ -4,6 +4,7 @@ const dot = (x, y, r = 1.2) => `<circle cx="${x}" cy="${y}" r="${r}" fill="curre
 const face = mouth => `<circle cx="16" cy="16" r="12" fill="${GOLD}"/>${dot(11.5, 13.5)}${dot(20.5, 13.5)}${mouth}<g fill="${PINK}" stroke="none"><circle cx="9" cy="18.5" r="2"/><circle cx="23" cy="18.5" r="2"/></g>`;
 
 const ICONS = {
+  coin: `<circle cx="16" cy="16" r="12" fill="${GOLD}"/><path d="M16 9l2 4.500 4.800.500-3.600 3.200 1 4.800-4.200-2.500-4.200 2.500 1-4.800-3.600-3.200 4.800-.500z" fill="#fff" stroke-width="1.200"/>`,
   invite: `<path d="M13 19l6-6" /><path d="M15 9.5l2.5-2.5a5.3 5.3 0 017.5 7.500L22.500 17" fill="none"/><path d="M17 22.500L14.500 25a5.300 5.300 0 01-7.500-7.500L9.500 15" fill="none"/><path d="M25 22l1 2.500 2.500 1-2.500 1-1 2.500-1-2.500-2.500-1 2.500-1z" fill="${GOLD}"/>`,
   me: `<g fill="${PEACH}"><ellipse cx="16" cy="21" rx="7" ry="6"/><circle cx="6.500" cy="15" r="3"/><circle cx="12" cy="8.500" r="3.200"/><circle cx="20" cy="8.500" r="3.200"/><circle cx="25.500" cy="15" r="3"/></g>`,
   scores: `<path d="M10 5h12v7a6 6 0 01-12 0z" fill="${GOLD}"/><path d="M10 8H5.500c0 4 2 6 5 6M22 8h4.500c0 4-2 6-5 6M16 18v5" fill="none"/><path d="M10.500 27c0-2.500 2-4 5.500-4s5.500 1.500 5.500 4z" fill="${PEACH}"/><path d="M16 8l1 2 2 .300-1.500 1.400.400 2-1.900-1-1.900 1 .400-2L13 10.300l2-.300z" fill="#fff" stroke-width="1"/>`,

@@ -103,3 +103,31 @@ nav small,#actions small,#emotes small,#chatOpen small{font-size:10px;line-heigh
  #event{top:calc(166px + env(safe-area-inset-top))}
  #chat{top:calc(64px + env(safe-area-inset-top))}
 }
+
+/* Bottom dock: buy card, wallet, then the item bar. */
+#dock{position:fixed;z-index:5;left:50%;translate:-50%;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:4px;width:max-content;max-width:calc(100% - 16px);pointer-events:none}
+#dock>*{pointer-events:auto}
+#dock #belt{position:static;translate:none;max-width:100%}
+#wallet{display:flex;align-items:center;gap:4px;background:#fffffff2;border:1px solid #f1dfd6;border-radius:20px;padding:1px 12px 1px 6px;font-size:13px;box-shadow:0 4px 10px #17325c22}
+#wallet .ico{width:22px;height:22px}#wallet b{font-size:16px}
+#wallet em{font-style:normal;font-weight:800;color:#e5466d;animation:fly 1.4s forwards}
+#buy{display:flex;align-items:center;gap:8px;background:#fffffffa;border:2px solid #ffe08a;border-radius:20px;padding:8px 8px 8px 10px;width:min(400px,calc(100vw - 16px));box-shadow:0 12px 30px #17325c33}
+#buy .ico{width:40px;height:40px}#buy>div{flex:1;line-height:1.2}#buy small{display:block;font-size:12px;opacity:.8}#buy small.owned{color:#1f8a44;opacity:1;font-weight:800}
+#buy button{flex:none;padding:6px 10px;font-size:13px}#buy button.x{width:36px;min-height:36px;padding:0;background:#eef3fb;box-shadow:none}
+#belt button small{border-radius:8px;padding:0 6px;background:#eef1f7}
+#belt button.afford small{background:#ffe08a;opacity:1}
+#belt button.have small{background:#2fae5a;color:#fff;opacity:1}
+#belt button.empty{opacity:.75}#belt button.afford{opacity:1}
+#belt button.pop{animation:pop .5s 2}
+@keyframes pop{50%{translate:0 -10px;scale:1.12}}@keyframes fly{to{opacity:0;translate:0 -18px}}
+.steps{display:flex;align-items:flex-end;justify-content:center;gap:6px}
+.step{flex:1;max-width:120px;display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.2;min-width:0}
+.step img{width:72px;height:72px}.step b{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.step small{font-size:11px;opacity:.75}
+.step span{display:grid;place-items:center;width:100%;border-radius:12px 12px 0 0;font-weight:800;font-size:20px;margin-top:4px}
+.place1{order:2}.place2{order:1}.place3{order:3}
+.place1 img{width:96px;height:96px}.place1 span{height:76px;background:linear-gradient(#ffe89a,#f5c542)}.place2 span{height:54px;background:linear-gradient(#eef2f8,#c3cede)}.place3 span{height:40px;background:linear-gradient(#ffd9b8,#dd9a68)}
+.rest{font-size:13px;text-align:center}
+@media(max-width:700px){#dock{left:8px;right:8px;translate:none;width:auto;max-width:none}#dock #belt{align-self:stretch}#stick,#actions{bottom:calc(108px + env(safe-area-inset-bottom))}#emotes{bottom:calc(108px + env(safe-area-inset-bottom))}}
+@media(max-height:500px){#dock{max-width:calc(100% - 270px)}#wallet{font-size:11px}#wallet b{font-size:13px}#buy .ico{display:none}.step img{width:48px;height:48px}.place1 img{width:56px;height:56px}.place1 span{height:36px}.place2 span{height:28px}.place3 span{height:22px}}
+#hud{width:230px}#round span,#round b{white-space:nowrap}
+@media(max-height:500px){#hud{width:200px}}

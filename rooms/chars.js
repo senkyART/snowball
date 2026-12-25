@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 
 const G = {
+  cube: new THREE.BoxGeometry(1, 1, 1),
+  disc: new THREE.CircleGeometry(1, 24),
   ball: new THREE.SphereGeometry(1, 16, 12),
   cap: new THREE.CapsuleGeometry(1, 1, 4, 10),
   cone: new THREE.ConeGeometry(1, 1, 10),
@@ -13,6 +15,8 @@ const mat = c => mats.get(c) || mats.set(c, new THREE.MeshLambertMaterial({color
 const iceMat = new THREE.MeshPhongMaterial({color: '#bfeaff', transparent: true, opacity: .45, shininess: 120, flatShading: true, depthWrite: false});
 const shieldMat = new THREE.MeshPhongMaterial({color: '#ffe36b', transparent: true, opacity: .25, depthWrite: false});
 const dropMat = new THREE.MeshBasicMaterial({color: '#6fc8ff'});
+const puddleMat = new THREE.MeshBasicMaterial({color: '#4ab8ff', transparent: true, opacity: .7, depthWrite: false});
+const bubbleMat = new THREE.MeshPhongMaterial({color: '#ffc6e4', transparent: true, opacity: .35, shininess: 150, depthWrite: false});
 const starMat = new THREE.MeshBasicMaterial({color: '#ffe14d'});
 
 export const SPECIES = {
@@ -82,10 +86,22 @@ export function makeCharacter(avatar, id) {
   for (let i = 0; i < 8; i++) part(drops, G.ball, dropMat, Math.cos(i * 2.4) * .45, 1, Math.sin(i * 2.4) * .45, .05, .09, .05);
   const stars = joint(root, 0, 1.1, 0); stars.visible = false;
   for (let i = 0; i < 4; i++) part(stars, G.ice, starMat, Math.cos(i * 1.57) * .6, 0, Math.sin(i * 1.57) * .6, .12);
+  // Losing scenes, one per season.
+  const block = part(root, G.cube, iceMat, 0, 1.15, 0, 1.3, 2.5, 1.2);
+  const cap = part(head, G.ball, '#ffffff', 0, .36, 0, .34, .16, .34);
+  const puddle = part(root, G.disc, puddleMat, 0, .04, 0, 1); puddle.rotation.x = -Math.PI / 2;
+  const bubble = part(root, G.ball, bubbleMat, 0, 1.15, 0, 1.25);
+  const pile = joint(root, 0, 0, 0);
+  for (let i = 0; i < 46; i++) {
+    const a = i * 2.4, h = (i % 7) / 7, r = .25 + (1 - h) * .75;
+    part(pile, G.ball, ['#e8762c', '#c9462f', '#f0b02f'][i % 3], Math.cos(a) * r, .1 + h * 1.05, Math.sin(a) * r, .3, .09, .2).rotation.set(a, a, h);
+  }
+  const extras = [block, cap, puddle, bubble, pile];
+  extras.forEach(o => o.visible = false);
   root.traverse(o => { if (o.isMesh && o.material.type === 'MeshLambertMaterial') o.castShadow = true; });
 
   // Timers are seconds remaining.
-  const c = {root, held, phase: Math.random() * 7, throwT: 0, hitT: 0, emote: null, emoteT: 0, wet: 0, frozen: 0, shield: 0, down: false, fall: 0};
+  const c = {root, held, phase: Math.random() * 7, throwT: 0, hitT: 0, emote: null, emoteT: 0, wet: 0, frozen: 0, shield: 0, down: false, fall: 0, season: 'winter'};
   c.animate = (dt, speed, airY, time) => {
     for (const k of ['throwT', 'hitT', 'emoteT', 'wet', 'frozen', 'shield']) c[k] = Math.max(0, c[k] - dt);
     const slow = c.frozen > 0 ? .3 : 1, moving = speed > .3 && !c.down, run = speed > 5;
@@ -107,15 +123,33 @@ export function makeCharacter(avatar, id) {
     }
     if (c.throwT > 0) { const k = 1 - c.throwT / .4; arms[1].rotation.set(k < .35 ? 2.2 * (k / .35) : 2.2 - 4.4 * ((k - .35) / .65), 0, .3); hips.rotation.y = (k - .5) * .5; }
     if (c.hitT > 0) { const w = Math.sin(c.hitT * 25) * c.hitT; hips.rotation.z = w * .7; head.rotation.z = -w * .9; arms[0].rotation.z = -1.8; arms[1].rotation.z = 1.8; }
-    // Fainting: topple backwards, stars circle overhead.
-    c.fall += ((c.down ? 1 : 0) - c.fall) * Math.min(1, dt * 5);
-    body.rotation.x = -c.fall * 1.5; body.position.y = lift + c.fall * .35;
-    stars.visible = c.down || c.hitT > 0; stars.rotation.y += dt * 6; stars.position.y = c.down ? 1.1 : 2.25;
+    // Losing scene: frozen in ice, soaked in a puddle, floating in a bubble or buried in leaves.
+    c.fall += ((c.down ? 1 : 0) - c.fall) * Math.min(1, dt * 2.5);
+    const k = c.fall > .02 ? c.fall : 0, at = c.season;
+    body.position.set(0, lift, 0);
+    extras.forEach(o => o.visible = false);
+    if (k) {
+      if (at === 'winter') {
+        body.position.x = Math.sin(time * 45) * .04 * (1 - k * .6); // shivering, less as the ice sets
+        arms[0].rotation.set(-1.3, 0, .9); arms[1].rotation.set(-1.3, 0, -.9); head.rotation.x = .2;
+        block.visible = cap.visible = true; block.scale.set(1.3, 2.5 * k, 1.2); block.position.y = 1.25 * k;
+      } else if (at === 'summer') {
+        body.position.y = lift - .4 * k; legs[0].rotation.x = legs[1].rotation.x = -1.45 * k; head.rotation.x = .45 * k;
+        arms[0].rotation.set(0, 0, -.35); arms[1].rotation.set(0, 0, .35);
+        puddle.visible = true; puddle.scale.setScalar(.4 + k * 1.1);
+      } else if (at === 'spring') {
+        body.position.y = lift + k * (.7 + Math.sin(time * 2) * .12); arms[0].rotation.z = -2; arms[1].rotation.z = 2;
+        bubble.visible = true; bubble.scale.setScalar(1.3 * k); bubble.position.y = 1.15 + body.position.y - lift;
+      } else {
+        head.rotation.z = Math.sin(time * 2) * .25; pile.visible = true; pile.scale.setScalar(k);
+      }
+    }
+    stars.visible = c.hitT > 0; stars.rotation.y += dt * 6; stars.position.y = 2.25;
     const blink = c.down ? .15 : (time + c.phase * .01) % 3.5 < .12 ? .15 : 1;
     eyes.forEach(e => e.scale.y = .075 * blink);
     ice.visible = c.frozen > 0; ice.rotation.y += dt * .4;
     shield.visible = c.shield > 0; shield.scale.setScalar(1.15 + Math.sin(time * 6) * .04);
-    drops.visible = c.wet > 0;
+    drops.visible = c.wet > 0 || (k > 0 && c.season === 'summer');
     if (drops.visible) drops.children.forEach((d, i) => d.position.y = 1.8 - ((time * 1.6 + i * .37) % 1) * 1.6);
   };
   return c;

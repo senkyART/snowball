@@ -10,6 +10,10 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {realtime: {pa
 let myId, roomId = null, ch = null, retry = null, attempt = 0, online = new Set();
 let state = null, stateAt = 0, loading = null, again = false, selected = 'ball', unread = 0, lastChat = 0, lastEmote = 0;
 let ammo = 0, lastThrow = 0, lastScoop = 0, shownRound = null, shownWin = null;
+let card = null, endedAt = 0, pictures = {};
+// How losing looks in each season.
+const OUT = {winter: ['froze solid', 'froze solid'], spring: ['are stuck in a bubble', 'is stuck in a bubble'], summer: ['are soaked through', 'is soaked through'], autumn: ['are buried in leaves', 'is buried in leaves']};
+const outText = id => id === myId ? `You ${OUT[state.room.season][0]}!` : `${nameOf(id)} ${OUT[state.room.season][1]}!`;
 
 const ITEMS = {
   ice:    {short: 'Freeze', name: 'Freeze shot', cost: 30, throws: true, info: 'Target crawls for 5 seconds. 10s cooldown.'},
@@ -79,7 +83,7 @@ function showHit(h) {
   const by = h.by === myId ? 'You' : nameOf(h.by), victim = h.victim === myId ? 'you' : nameOf(h.victim);
   toast(`${by} hit ${victim}! +${h.gain} pts ${(h.bonus || []).join(' ')}`);
   if (h.by === myId) sfx.play('point');
-  if (h.out) banner(h.victim === myId ? 'You fainted! Back next round.' : `${nameOf(h.victim)} is out!`, 2600);
+  if (h.out) { banner(outText(h.victim), 2600); if (h.victim === myId) game.focus(myId, 3.5); }
   refresh();
 }
 function banner(text, ms) { $('banner').textContent = text; clearTimeout(banner.t); if (ms) banner.t = setTimeout(() => $('banner').textContent = '', ms); }
@@ -105,6 +109,16 @@ function apply(s) {
   const r = s.room, teams = r.mode === 'team';
   s.players.forEach(p => { p.host = p.id === r.host; p.here = p.id === myId || online.has(p.id); p.teams = teams; p.health = r.mode !== 'score'; });
   ammo = s.me.ammo;
+  const first = shownRound === null, over = !r.playing && r.mode !== 'free';
+  const justEnded = over && !first && shownWin !== r.round;
+  if (justEnded) endedAt = Date.now();
+  const rank = ranking(s), winners = new Set((r.winner === 'Nobody' ? [] : teams ? rank.filter(p => p.team === winningTeam(r)) : rank.slice(0, 1)).map(p => p.id));
+  // Knocked-out players stay that way until the round ends; then everyone who lost plays the scene for a while.
+  const scene = over && Date.now() - endedAt < 9000 && r.winner !== 'Nobody';
+  s.players.forEach(p => {
+    p.down = scene ? rank.includes(p) && !winners.has(p.id) : r.playing && !p.alive && p.taken >= 30;
+    p.watching = r.playing && !p.alive && p.taken < 30;
+  });
   const mine0 = s.players.find(p => p.id === myId);
   if (mine0 && !mine0.alive && mine0.taken < 30 && r.playing && shownRound !== r.round) toast('Watching: you play from the next round');
   game.setSeason(r.season); game.setPlayers(s.players);
@@ -114,15 +128,40 @@ function apply(s) {
   if (document.activeElement !== $('mode') && $('menu').hidden) { $('mode').value = r.mode; $('season').value = r.rotate ? 'auto' : r.season; }
   if (shownRound !== null && r.round !== shownRound) { closePanels(); banner(''); }
   shownRound = r.round;
-  const win = r.playing ? null : r.round;
-  if (win !== null && win !== shownWin) {
-    banner(`${r.winner} wins!`); sfx.play('win');
-    const mine = s.players.find(p => p.id === myId);
-    game.emote(myId, r.winner === mine?.name || (teams && r.winner.startsWith(mine?.team ? 'Blue' : 'Red')) ? 'happy' : 'sad');
+  if (justEnded) {
+    sfx.play('win'); closePanels();
+    const lost = rank.some(p => p.id === myId) && !winners.has(myId) && r.winner !== 'Nobody';
+    banner(lost ? outText(myId) : 'Round over!', 2800);
+    winners.forEach(id => game.emote(id, 'happy'));
+    if (lost) game.focus(myId, 3);
+    const round = r.round;
+    setTimeout(() => { if (state?.room.round === round && !state.room.playing) showPodium(); }, 3000);
+    setTimeout(refresh, 9200);
   }
-  if (win === null && shownWin !== null) banner('');
-  shownWin = win;
+  if (r.playing && shownWin !== null) banner('');
+  shownWin = over ? r.round : null;
   draw();
+}
+const winningTeam = r => r.winner?.startsWith('Blue') ? 1 : 0;
+// Same order the server uses to pick the winner. Late joiners who only watched are left out.
+function ranking(s) {
+  const r = s.room, played = s.players.filter(p => p.alive || p.taken >= 30);
+  const by = r.mode === 'score' ? (a, b) => b.score - a.score || a.taken - b.taken
+    : r.mode === 'team' ? (a, b) => (b.team === winningTeam(r)) - (a.team === winningTeam(r)) || b.score - a.score
+    : (a, b) => b.alive - a.alive || a.taken - b.taken || b.score - a.score;
+  return played.sort((a, b) => (b.name === r.winner) - (a.name === r.winner) || by(a, b));
+}
+function showPodium() {
+  const r = state.room, rank = ranking(state), nobody = r.winner === 'Nobody';
+  const step = (p, i) => el('div', {className: 'step place' + (i + 1)},
+    el('img', {src: pictures[p.avatar] || '', alt: ''}), el('b', {textContent: p.id === myId ? `${p.name} (you)` : p.name}),
+    el('small', {textContent: `${p.score} pts · ${p.hits} hits`}), el('span', {textContent: ['1st', '2nd', '3rd'][i]}));
+  closePanels();
+  $('podium').replaceChildren(heading(nobody ? 'No winner this round' : `${r.winner} wins the round!`, 'podium'),
+    nobody ? el('p', {textContent: 'Nobody landed a hit.'}) : el('div', {className: 'steps'}, ...rank.slice(0, 3).map(step)),
+    ...rank.slice(3).map((p, i) => el('p', {className: 'rest', textContent: `${i + 4}. ${p.name} · ${p.score} pts`})),
+    r.host === myId ? el('button', {textContent: 'Play again', onclick: () => $('start').click()}) : el('p', {className: 'help', textContent: 'Waiting for the host to start the next round.'}));
+  $('podium').hidden = false;
 }
 function draw() {
   if (!state) return;
@@ -135,7 +174,7 @@ function draw() {
   $('hpText').textContent = r.mode === 'free' ? `Hit ${taken} times` : `${taken} / ${max} hits`;
   const rank = [...state.players].sort((a, b) => b.score - a.score || a.taken - b.taken).findIndex(p => p.id === myId) + 1;
   $('stats').textContent = `${state.me.points} to spend · ${me?.score || 0} pts · ${me?.hits || 0} hits · #${rank}`;
-  drawBelt(); drawClock();
+  drawBelt(); drawWallet(); drawCard(); drawClock();
   if (!$('board').hidden) drawBoard();
   if (!$('shop').hidden) drawShop();
 }
@@ -162,18 +201,57 @@ function drawBelt() {
   list.forEach(([k, item], i) => {
     const b = $('belt').children[i], n = k === 'ball' ? ammo : state.me.inv[k] || 0;
     const cool = Math.ceil(((state.me.cool[k] || 0) - ago) / 1000);
-    const label = cool > 0 ? cool + 's' : k === 'ball' ? '×' + n : n ? '×' + n : item.cost + ' pts';
+    const label = cool > 0 ? cool + 's' : k === 'ball' || n ? '×' + n : item.cost + ' pts';
     if (b.dataset.k !== art(k) + label) { b.dataset.k = art(k) + label; b.innerHTML = icon(art(k)); b.append(el('b', {textContent: item.short}), el('small', {textContent: label})); }
     b.title = item.name; b.setAttribute('aria-label', `${item.name} ${label}`);
     b.classList.toggle('on', selected === k); b.classList.toggle('empty', !n);
+    b.classList.toggle('have', k !== 'ball' && n > 0); b.classList.toggle('afford', !n && state.me.points >= item.cost);
   });
   $('ammo').textContent = ammo;
+}
+function drawWallet() {
+  const pts = String(state.me.points);
+  if ($('wallet').dataset.pts === pts) return;
+  const spent = Number($('wallet').dataset.pts) - state.me.points;
+  $('wallet').dataset.pts = pts; $('wallet').innerHTML = icon('coin');
+  $('wallet').append(el('b', {textContent: pts}), ' pts to spend');
+  if (spent > 0) $('wallet').append(el('em', {textContent: `−${spent}`}));
+}
+function drawCard() {
+  const item = ITEMS[card];
+  $('buy').hidden = !item || !state;
+  if ($('buy').hidden) { $('buy').dataset.k = ''; return; }
+  const n = state.me.inv[card] || 0, short = item.cost - state.me.points, sig = [card, n, state.me.points].join();
+  if ($('buy').dataset.k === sig) return;
+  $('buy').dataset.k = sig;
+  $('buy').replaceChildren(
+    el('span', {innerHTML: icon(card)}),
+    el('div', {}, el('b', {textContent: item.name}), el('small', {textContent: item.info}),
+      el('small', {className: n ? 'owned' : '', textContent: n ? `You have ${n}. ${item.throws ? 'Tap the ground to throw.' : 'Tap it below to use.'}` : `Price ${item.cost} pts`})),
+    el('button', {textContent: short > 0 ? `Need ${short} more` : `Buy · ${item.cost} pts`, disabled: short > 0, onclick: () => buy(card)}),
+    el('button', {className: 'x', textContent: '✕', title: 'Close', onclick: () => { card = null; drawCard(); }}));
+}
+async function buy(k) {
+  const item = ITEMS[k];
+  try {
+    await rpc('mp_buy', {r: roomId, item: k}); sfx.play('point');
+    if (item.throws) selected = k;
+    await refresh(); toast(`Bought ${item.name}. −${item.cost} pts`);
+    const b = [...$('belt').children].find(b => b.title === item.name);
+    b?.classList.remove('pop'); void b?.offsetWidth; b?.classList.add('pop');
+  } catch (e) { oops(e); }
+  drawCard(); if (!$('shop').hidden) drawShop();
 }
 async function use(k) {
   sfx.unlock();
   if (!state) return;
-  if (k !== 'ball' && !(state.me.inv[k] > 0)) { openPanel('shop'); return; }
-  if (k === 'ball' || ITEMS[k].throws) { selected = selected === k ? 'ball' : k; return drawBelt(); }
+  const owned = state.me.inv[k] > 0;
+  if (k === 'ball') { selected = 'ball'; card = null; drawCard(); return drawBelt(); }
+  if (!owned || ITEMS[k].throws) {
+    if (owned) selected = k;
+    card = card === k ? null : k; drawBelt(); return drawCard();
+  }
+  card = null; drawCard();
   try { await rpc('mp_use', {r: roomId, item: k}); toast(`${ITEMS[k].name}!`); send('changed'); await refresh(); }
   catch (e) { oops(e); }
 }
@@ -191,15 +269,11 @@ function drawShop() {
   $('shop').replaceChildren(heading(`Shop · ${state.me.points} pts`, 'shop'), ...Object.entries(ITEMS).map(([k, i]) =>
     el('div', {className: 'item'},
       el('span', {className: 'art', innerHTML: icon(k)}), el('div', {}, el('b', {textContent: `${i.name} ×${state.me.inv[k] || 0}`}), el('small', {textContent: i.info})),
-      el('button', {textContent: `${i.cost} pts`, disabled: state.me.points < i.cost, onclick: async e => {
-        e.target.disabled = true;
-        try { await rpc('mp_buy', {r: roomId, item: k}); sfx.play('point'); if (i.throws) selected = k; await refresh(); }
-        catch (err) { oops(err); drawShop(); }
-      }}))),
+      el('button', {textContent: `${i.cost} pts`, disabled: state.me.points < i.cost, onclick: e => { e.currentTarget.disabled = true; buy(k); }}))),
     el('p', {className: 'help', textContent: 'Points are earned by playing. No real money, ever.'}));
 }
-const PANELS = ['board', 'shop', 'menu', 'wardrobe'];
-function closePanels() { PANELS.forEach(p => $(p).hidden = true); $('emotes').hidden = true; }
+const PANELS = ['board', 'shop', 'menu', 'wardrobe', 'podium'];
+function closePanels() { PANELS.forEach(p => $(p).hidden = true); $('emotes').hidden = true; card = null; $('buy').hidden = true; $('buy').dataset.k = ''; }
 function openPanel(name) {
   const open = $(name).hidden; closePanels(); $(name).hidden = !open;
   if (open && state) { if (name === 'board') drawBoard(); if (name === 'shop') drawShop(); }
@@ -219,7 +293,7 @@ async function enter(id) {
     }
     roomId = id; history.replaceState(null, '', '?room=' + id);
     $('lobby').hidden = true; $('room').hidden = false; $('link').value = location.href;
-    $('meSlot').append($('me')); shownRound = shownWin = null;
+    $('meSlot').append($('me')); shownRound = shownWin = null; endedAt = 0; $('wallet').dataset.pts = '';
     apply(s); game.start(); await connect();
   } catch (e) { fail(e); lobby(); }
 }
@@ -338,7 +412,7 @@ decorate();
 const picker = document.querySelector('.picker');
 function markPick() { for (const b of picker.children) b.setAttribute('aria-checked', String(b.dataset.a === $('avatar').value)); }
 if (!SPECIES[$('avatar').value]) $('avatar').value = '🦊';
-const pictures = portraits();
+pictures = portraits();
 picker.replaceChildren(...Object.entries(SPECIES).map(([key, s]) => {
   const b = el('button', {type: 'button', onclick: () => { $('avatar').value = key; markPick(); $('avatar').onchange(); }},
     el('img', {src: pictures[key] || '', alt: ''}), el('small', {textContent: s.name}));

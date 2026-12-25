@@ -50,8 +50,7 @@ export function createGame(net) {
       // a stored position is only used until the first live movement message arrives
       if (!p.at) { p.tx = d.x; p.tz = d.z; }
       p.c.frozen = d.frozen / 1000; p.c.shield = d.shield / 1000; p.boostUntil = performance.now() + d.boost;
-      // fainted = knocked out; someone who joined mid-round just watches until the next one
-      const down = !d.alive && d.taken >= 30, watching = !d.alive && !down;
+      const down = d.down, watching = d.watching;
       if (down && !p.c.down) sfx.play('faint');
       p.c.down = down;
       p.tag.querySelector('span').textContent = d.name + (watching ? ' (watching)' : d.host ? ' (host)' : '') + (d.here ? '' : ' (away)');
@@ -121,6 +120,7 @@ export function createGame(net) {
     else say(h.victim, (SEASONS[world.season].wet ? ['Splash!', 'I’m soaked!', 'Hey!', 'Brrr!'] : ['Oof!', 'Hey!', 'Splat!', 'Brrr!'])[Math.random() * 4 | 0]);
     world.burst(p.x, 1.5, p.z, SEASONS[world.season].splash, 18, 3, .1);
     if (h.out) { p.c.down = true; sfx.play('faint'); say(h.victim, 'Out!', 3); }
+    p.c.season = world.season;
     if (h.victim === net.id) { sfx.play('ouch'); shake = .25; navigator.vibrate?.(h.out ? [200, 80, 200] : 90); }
   }
 
@@ -246,6 +246,7 @@ export function createGame(net) {
       p.c.root.rotation.y += turn * Math.min(1, dt * 14);
       p.c.held.visible = p.id === net.id && net.ammo() > 0 && !p.c.down;
       if (p.c.held.visible) p.c.held.material = shotMat(colorFor(net.ammoKind(), 0));
+      p.c.season = world.season;
       p.c.animate(dt, p.speed, p.y, time);
     }
     for (let i = shots.length - 1; i >= 0; i--) {
@@ -263,17 +264,22 @@ export function createGame(net) {
     // follow camera
     const fx = spectate ? 0 : clamp(me.x, -13, 13), fz = spectate ? 0 : clamp(me.z, -8, 9);
     const portrait = innerWidth < innerHeight;
-    camGoal.set(fx, portrait ? 17 : 12.5, fz + (portrait ? 14.5 : 13));
-    if (aimId === null) { camera.position.lerp(camGoal, Math.min(1, dt * 4)); look.lerp(v.set(fx, .5, fz - 1.5), Math.min(1, dt * 4)); }
+    // close-up while a losing scene plays
+    const star = focus && now < focus.until ? players.get(focus.id) : null;
+    if (star) camGoal.set(star.x, 4.6, star.z + (portrait ? 9 : 6.5));
+    else camGoal.set(fx, portrait ? 17 : 12.5, fz + (portrait ? 14.5 : 13));
+    if (aimId === null) { camera.position.lerp(camGoal, Math.min(1, dt * 4)); look.lerp(star ? v.set(star.x, 1.2, star.z) : v.set(fx, .5, fz - 1.5), Math.min(1, dt * 4)); }
     camera.lookAt(look);
     if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - .5) * shake * .6; camera.position.y += (Math.random() - .5) * shake * .6; }
     world.render();
     for (const p of players.values()) {
-      v.set(p.x, p.c.down ? 1.2 : 2.45 + p.y, p.z).project(camera);
+      v.set(p.x, p.c.down ? 2.9 : 2.45 + p.y, p.z).project(camera);
       p.tag.style.visibility = v.z < 1 ? '' : 'hidden';
       p.tag.style.transform = `translate(-50%,-100%) translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight).toFixed(1)}px)`;
     }
   }
+  let focus = null;
+  const zoom = (id, secs) => { focus = {id, until: performance.now() + secs * 1000}; };
   function applyQuality(isLow) { low = isLow; world.setQuality(low); }
   function setQuality(q) { quality = q; frames = slow = 0; applyQuality(q === 'low' || (q === 'auto' && weak)); }
   function start() {
@@ -288,9 +294,9 @@ export function createGame(net) {
     else if (wanted) { shots.splice(0).forEach(s => scene.remove(s.m)); start(); }
   });
   function clear() {
-    setPlayers([]); shots.splice(0).forEach(s => scene.remove(s.m));
+    focus = null; setPlayers([]); shots.splice(0).forEach(s => scene.remove(s.m));
     me.x = 0; me.z = 9; me.y = me.vy = 0;
   }
-  return {me, players, setPlayers, remoteMove, throwShots, hitFx, emote, say, setSeason: world.setSeason, setQuality, start, stop, clear, jump,
+  return {me, players, focus: zoom, setPlayers, remoteMove, throwShots, hitFx, emote, say, setSeason: world.setSeason, setQuality, start, stop, clear, jump,
     greet: () => { lastSent = 0; }, get low() { return low; }};
 }
