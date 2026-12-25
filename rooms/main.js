@@ -10,18 +10,18 @@ let state = null, stateAt = 0, loading = null, again = false, selected = 'ball',
 let ammo = 0, lastThrow = 0, lastScoop = 0, shownRound = null, shownWin = null;
 
 const ITEMS = {
-  ice:    {icon: '🧊', name: 'Freeze shot', cost: 30, throws: true, info: 'Target crawls for 5 seconds. 10s cooldown.'},
-  double: {icon: '✌️', name: 'Double shot', cost: 15, throws: true, info: 'Two at once, side by side. 5s cooldown.'},
-  boom:   {icon: '💥', name: 'Explosive', cost: 25, throws: true, info: 'Splashes everyone in a wide circle. 8s cooldown.'},
-  fast:   {icon: '⚡', name: 'Extra-fast', cost: 10, throws: true, info: 'Nearly twice the speed. 4s cooldown.'},
-  giant:  {icon: '🔵', name: 'Giant', cost: 35, throws: true, info: 'Huge and counts as 2 hits. 12s cooldown.'},
-  boost:  {icon: '👟', name: 'Speed boost', cost: 20, info: 'Run faster for 8 seconds. 20s cooldown.'},
-  shield: {icon: '🛡️', name: 'Shield', cost: 30, info: 'Blocks every hit for 6 seconds. 25s cooldown.'},
+  ice:    {short: 'Freeze', name: 'Freeze shot', cost: 30, throws: true, info: 'Target crawls for 5 seconds. 10s cooldown.'},
+  double: {short: 'Double', name: 'Double shot', cost: 15, throws: true, info: 'Two at once, side by side. 5s cooldown.'},
+  boom:   {short: 'Boom', name: 'Explosive', cost: 25, throws: true, info: 'Splashes everyone in a wide circle. 8s cooldown.'},
+  fast:   {short: 'Fast', name: 'Extra-fast', cost: 10, throws: true, info: 'Nearly twice the speed. 4s cooldown.'},
+  giant:  {short: 'Giant', name: 'Giant', cost: 35, throws: true, info: 'Huge and counts as 2 hits. 12s cooldown.'},
+  boost:  {short: 'Boost', name: 'Speed boost', cost: 20, info: 'Run faster for 8 seconds. 20s cooldown.'},
+  shield: {short: 'Shield', name: 'Shield', cost: 30, info: 'Blocks every hit for 6 seconds. 25s cooldown.'},
 };
 const MODES = {free: 'Free Play', last: 'Last Standing', team: 'Team Battle', score: 'Score Challenge'};
 const MSG = {not_found: 'This invitation link is invalid.', closed: 'This room is closed.', expired: 'This invitation has expired.', full: 'This room is full.',
-  not_enough_points: 'Not enough points yet. Land some hits!', bag_full: 'You already carry 9 of these.', not_owned: 'Buy it in the shop first 🛍️', cooling_down: 'Still cooling down…',
-  no_ammo: 'Empty hands! Press ✋ or walk to a pile.', not_playing: 'Wait for the round to start.', eliminated: 'You are out until the next round.',
+  not_enough_points: 'Not enough points yet. Land some hits!', bag_full: 'You already carry 9 of these.', not_owned: 'Buy it in the shop first', cooling_down: 'Still cooling down…',
+  no_ammo: 'Empty hands! Press Scoop or walk to a pile.', not_playing: 'Wait for the round to start.', eliminated: 'You are out until the next round.',
   host_only: 'Only the host can do that.', need_two: 'This mode needs at least 2 players.'};
 const fail = e => $('error').textContent = e ? MSG[e.message] || e.message : '';
 const status = t => $('status').textContent = t;
@@ -75,9 +75,9 @@ function showHit(h) {
   game.hitFx(h);
   if (h.shield) return;
   const by = h.by === myId ? 'You' : nameOf(h.by), victim = h.victim === myId ? 'you' : nameOf(h.victim);
-  toast(`${by} hit ${victim}! +${h.gain}⭐ ${(h.bonus || []).join(' ')}`);
+  toast(`${by} hit ${victim}! +${h.gain} pts ${(h.bonus || []).join(' ')}`);
   if (h.by === myId) sfx.play('point');
-  if (h.out) banner(h.victim === myId ? '💫 You fainted! Back next round.' : `💫 ${nameOf(h.victim)} is out!`, 2600);
+  if (h.out) banner(h.victim === myId ? 'You fainted! Back next round.' : `${nameOf(h.victim)} is out!`, 2600);
   refresh();
 }
 function banner(text, ms) { $('banner').textContent = text; clearTimeout(banner.t); if (ms) banner.t = setTimeout(() => $('banner').textContent = '', ms); }
@@ -104,7 +104,7 @@ function apply(s) {
   s.players.forEach(p => { p.host = p.id === r.host; p.here = p.id === myId || online.has(p.id); p.teams = teams; p.health = r.mode !== 'score'; });
   ammo = s.me.ammo;
   const mine0 = s.players.find(p => p.id === myId);
-  if (mine0 && !mine0.alive && mine0.taken < 30 && r.playing && shownRound !== r.round) toast('👀 Watching: you play from the next round');
+  if (mine0 && !mine0.alive && mine0.taken < 30 && r.playing && shownRound !== r.round) toast('Watching: you play from the next round');
   game.setSeason(r.season); game.setPlayers(s.players);
   $('title').textContent = `${r.name} · ${s.players.length}/${r.max}`;
   $('close').hidden = r.host !== myId;
@@ -114,7 +114,7 @@ function apply(s) {
   shownRound = r.round;
   const win = r.playing ? null : r.round;
   if (win !== null && win !== shownWin) {
-    banner(`🏆 ${r.winner} wins!`); sfx.play('win');
+    banner(`${r.winner} wins!`); sfx.play('win');
     const mine = s.players.find(p => p.id === myId);
     game.emote(myId, r.winner === mine?.name || (teams && r.winner.startsWith(mine?.team ? 'Blue' : 'Red')) ? 'happy' : 'sad');
   }
@@ -125,14 +125,14 @@ function apply(s) {
 function draw() {
   if (!state) return;
   const r = state.room, me = state.players.find(p => p.id === myId), S = SEASONS[r.season];
-  $('seasonTag').textContent = `${S.icon} ${MODES[r.mode]}`;
+  $('seasonTag').textContent = `${S.label} · ${MODES[r.mode]}`;
   const max = 30, taken = me?.taken || 0, k = Math.max(0, 1 - taken / max);
   $('health').hidden = r.mode === 'score';
   $('hp').style.width = (r.mode === 'free' ? 100 - (taken % max) / max * 100 : k * 100) + '%';
   $('hp').style.background = k > .5 || r.mode === 'free' ? '#3fbf55' : k > .2 ? '#f0a22e' : '#e5466d';
   $('hpText').textContent = r.mode === 'free' ? `Hit ${taken} times` : `${taken} / ${max} hits`;
   const rank = [...state.players].sort((a, b) => b.score - a.score || a.taken - b.taken).findIndex(p => p.id === myId) + 1;
-  $('stats').textContent = `⭐ ${state.me.points} to spend · ${me?.score || 0} pts · 🎯 ${me?.hits || 0} · #${rank}`;
+  $('stats').textContent = `${state.me.points} to spend · ${me?.score || 0} pts · ${me?.hits || 0} hits · #${rank}`;
   drawBelt(); drawClock();
   if (!$('board').hidden) drawBoard();
   if (!$('shop').hidden) drawShop();
@@ -154,13 +154,13 @@ function drawBelt() {
   if (!state) return;
   const S = SEASONS[state.room.season], ago = Date.now() - stateAt;
   if (selected !== 'ball' && !(state.me.inv[selected] > 0)) selected = 'ball'; // last charge used up
-  const list = [['ball', {icon: state.room.season === 'winter' ? '⚪' : state.room.season === 'summer' ? '🎈' : state.room.season === 'spring' ? '🌸' : '🌰', name: S.ball, throws: true}], ...Object.entries(ITEMS)];
+  const list = [['ball', {short: {winter: 'Snow', spring: 'Bubble', summer: 'Balloon', autumn: 'Acorn'}[state.room.season], name: S.ball, throws: true}], ...Object.entries(ITEMS)];
   if ($('belt').children.length !== list.length) $('belt').replaceChildren(...list.map(([k]) => el('button', {type: 'button', onclick: () => use(k)})));
   list.forEach(([k, item], i) => {
     const b = $('belt').children[i], n = k === 'ball' ? ammo : state.me.inv[k] || 0;
     const cool = Math.ceil(((state.me.cool[k] || 0) - ago) / 1000);
-    const label = cool > 0 ? cool + 's' : k === 'ball' ? '×' + n : n ? '×' + n : item.cost + '⭐';
-    if (b.dataset.k !== item.icon + label) { b.dataset.k = item.icon + label; b.replaceChildren(item.icon, el('small', {textContent: label})); }
+    const label = cool > 0 ? cool + 's' : k === 'ball' ? '×' + n : n ? '×' + n : item.cost + ' pts';
+    if (b.dataset.k !== item.short + label) { b.dataset.k = item.short + label; b.replaceChildren(item.short, el('small', {textContent: label})); }
     b.title = item.name; b.setAttribute('aria-label', `${item.name} ${label}`);
     b.classList.toggle('on', selected === k); b.classList.toggle('empty', !n);
   });
@@ -171,24 +171,24 @@ async function use(k) {
   if (!state) return;
   if (k !== 'ball' && !(state.me.inv[k] > 0)) { openPanel('shop'); return; }
   if (k === 'ball' || ITEMS[k].throws) { selected = selected === k ? 'ball' : k; return drawBelt(); }
-  try { await rpc('mp_use', {r: roomId, item: k}); toast(`${ITEMS[k].icon} ${ITEMS[k].name}!`); send('changed'); await refresh(); }
+  try { await rpc('mp_use', {r: roomId, item: k}); toast(`${ITEMS[k].name}!`); send('changed'); await refresh(); }
   catch (e) { oops(e); }
 }
 const heading = (text, id) => el('h3', {}, text, el('button', {textContent: '✕', onclick: () => $(id).hidden = true}));
 function drawBoard() {
   const r = state.room;
   const rows = [...state.players].sort((a, b) => b.score - a.score || a.taken - b.taken).map((p, i) => el('tr', {className: p.id === myId ? 'self' : ''},
-    ...[i + 1, `${p.host ? '👑 ' : ''}${p.avatar} ${p.name}${r.mode === 'team' ? (p.team ? ' 🔵' : ' 🔴') : ''}${p.alive ? '' : ' 💫'}${p.here ? '' : ' 💤'}`, p.score, p.hits, p.taken, p.total].map(v => el('td', {textContent: v}))));
-  const head = el('tr', {}, ...['#', 'Player', 'Score', '🎯', '💢', 'Total'].map(t => el('th', {textContent: t})));
-  $('board').replaceChildren(heading('🏆 Scoreboard', 'board'), el('table', {}, head, ...rows),
-    el('p', {className: 'help', textContent: `🎯 hits landed · 💢 times hit · Your lifetime: ${state.me.total}⭐, ${state.me.hits} hits, ${state.me.taken} times hit, ${state.me.wins} round wins`}),
+    ...[i + 1, `${p.name}${p.host ? ' (host)' : ''}${r.mode === 'team' ? (p.team ? ' · Blue' : ' · Red') : ''}${p.alive ? '' : ' (out)'}${p.here ? '' : ' (away)'}`, p.score, p.hits, p.taken, p.total].map(v => el('td', {textContent: v}))));
+  const head = el('tr', {}, ...['#', 'Player', 'Score', 'Hits', 'Taken', 'Total'].map(t => el('th', {textContent: t})));
+  $('board').replaceChildren(heading('Scoreboard', 'board'), el('table', {}, head, ...rows),
+    el('p', {className: 'help', textContent: `Your lifetime: ${state.me.total} pts, ${state.me.hits} hits, ${state.me.taken} times hit, ${state.me.wins} round wins`}),
     el('p', {className: 'help', textContent: 'Hit 10 · long shot +5 · first splat +5 · 3 in a row +15 · round win +50'}));
 }
 function drawShop() {
-  $('shop').replaceChildren(heading(`🛍️ Shop · ${state.me.points}⭐`, 'shop'), ...Object.entries(ITEMS).map(([k, i]) =>
+  $('shop').replaceChildren(heading(`Shop · ${state.me.points} pts`, 'shop'), ...Object.entries(ITEMS).map(([k, i]) =>
     el('div', {className: 'item'},
-      el('div', {}, el('b', {textContent: `${i.icon} ${i.name} ×${state.me.inv[k] || 0}`}), el('small', {textContent: i.info})),
-      el('button', {textContent: `${i.cost}⭐`, disabled: state.me.points < i.cost, onclick: async e => {
+      el('div', {}, el('b', {textContent: `${i.name} ×${state.me.inv[k] || 0}`}), el('small', {textContent: i.info})),
+      el('button', {textContent: `${i.cost} pts`, disabled: state.me.points < i.cost, onclick: async e => {
         e.target.disabled = true;
         try { await rpc('mp_buy', {r: roomId, item: k}); sfx.play('point'); if (i.throws) selected = k; await refresh(); }
         catch (err) { oops(err); drawShop(); }
@@ -241,15 +241,15 @@ async function connect() {
   on('chat', p => addChat(p.id, p.text));
   c.subscribe(async (s, err) => {
     if (c !== ch) return;
-    if (s === 'SUBSCRIBED') { clearTimeout(retry); retry = null; status('🟢'); await c.track({at: Date.now()}); send('changed'); game.greet(); refresh(); }
-    else { console.warn('Realtime:', s, err?.message); status('Reconnecting… 🟠'); retry ||= setTimeout(connect, 8000); }
+    if (s === 'SUBSCRIBED') { clearTimeout(retry); retry = null; status('Online'); await c.track({at: Date.now()}); send('changed'); game.greet(); refresh(); }
+    else { console.warn('Realtime:', s, err?.message); status('Reconnecting…'); retry ||= setTimeout(connect, 8000); }
   });
 }
 async function lobby() {
   roomId = null; state = null; online = new Set(); selected = 'ball';
   game.clear(); closePanels(); banner(''); openChat(false);
   $('log').replaceChildren(); $('meHome').append($('me')); $('link').hidden = true;
-  $('title').textContent = '❄️ Kindred season games'; history.replaceState(null, '', location.pathname);
+  $('title').textContent = 'Kindred season games'; history.replaceState(null, '', location.pathname);
   $('room').hidden = true; $('lobby').hidden = false;
   game.setSeason('winter'); game.start();
   await connect(); status('In lobby'); list();
@@ -271,10 +271,10 @@ async function create(pub) {
 // ---------- chat ----------
 function addChat(id, text) {
   const p = state?.players.find(p => p.id === id);
-  $('log').append(el('p', {}, el('b', {textContent: `${p?.avatar || '🙂'} ${p?.name || 'Guest'}: `}), String(text).slice(0, 140)));
+  $('log').append(el('p', {}, el('b', {textContent: `${p?.name || 'Guest'}: `}), String(text).slice(0, 140)));
   if ($('log').children.length > 100) $('log').firstChild.remove();
   $('log').scrollTop = $('log').scrollHeight;
-  game.say(id, '💬 ' + String(text).slice(0, 24), 2.5);
+  game.say(id, String(text).slice(0, 24), 2.5);
   if (!$('room').classList.contains('chatting')) { $('badge').textContent = ++unread; $('badge').hidden = false; }
 }
 function openChat(open) {
@@ -333,11 +333,11 @@ setInterval(() => { if (roomId && !document.hidden) { drawBelt(); refresh(); } }
 setInterval(async () => {
   if (!roomId) return list();
   try { if (!await rpc('mp_beat', {r: roomId})) return enter(roomId); }
-  catch { status('Offline 🔴'); }
+  catch { status('Offline'); }
 }, 10000);
 // Phones and background tabs drop the socket: reconnect as soon as the player returns.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && roomId) { if (ch?.state !== 'joined') connect(); refresh(); } });
-addEventListener('offline', () => status('Offline 🔴'));
+addEventListener('offline', () => status('Offline'));
 addEventListener('online', () => roomId && enter(roomId));
 
 game.setSeason('winter'); game.setQuality($('quality').value); game.start();

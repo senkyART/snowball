@@ -7,13 +7,13 @@ export const PILES = [[-13, 0], [13, 0], [0, 0]];
 export const ARENA = {x: 18, z: 12};
 
 export const SEASONS = {
-  winter: {icon: '❄️', label: 'Winter', ball: 'Snowball', sky: '#9dbfe6', ground: '#eef5ff', sun: '#fff2dd', sunPower: 1.7, ambient: '#cfe0ff',
+  winter: {label: 'Winter', ball: 'Snowball', sky: '#9dbfe6', ground: '#eef5ff', sun: '#fff2dd', sunPower: 1.7, ambient: '#cfe0ff',
     leaves: ['#3f7d6a', '#56927d'], snowCap: true, weather: '#ffffff', fall: 1.1, wind: .4, shot: '#ffffff', splash: ['#ffffff', '#dcecff', '#b9d8ff'], wet: false},
-  spring: {icon: '🌸', label: 'Spring', ball: 'Blossom bubble', sky: '#bfe4ff', ground: '#86d06a', sun: '#fff6e0', sunPower: 1.9, ambient: '#e6f4ff',
+  spring: {label: 'Spring', ball: 'Blossom bubble', sky: '#bfe4ff', ground: '#86d06a', sun: '#fff6e0', sunPower: 1.9, ambient: '#e6f4ff',
     leaves: ['#ffb3cf', '#ff94bd', '#8fd175'], weather: '#ffc2da', fall: .7, wind: .9, shot: '#ff8fc7', splash: ['#ff8fc7', '#ffd1e8', '#9be7ff', '#fff27a'], wet: true},
-  summer: {icon: '☀️', label: 'Summer', ball: 'Water balloon', sky: '#6fcdf5', ground: '#f2d58c', sun: '#fff0c0', sunPower: 2.3, ambient: '#fff0d8',
+  summer: {label: 'Summer', ball: 'Water balloon', sky: '#6fcdf5', ground: '#f2d58c', sun: '#fff0c0', sunPower: 2.3, ambient: '#fff0d8',
     leaves: ['#2fae5a', '#48c46a'], weather: null, fall: 0, wind: 0, shot: null, splash: ['#4ab8ff', '#9be0ff', '#e4f8ff'], wet: true},
-  autumn: {icon: '🍂', label: 'Autumn', ball: 'Acorn bomb', sky: '#f3c79a', ground: '#c99a4b', sun: '#ffd9a0', sunPower: 1.8, ambient: '#ffe2c4',
+  autumn: {label: 'Autumn', ball: 'Acorn bomb', sky: '#f3c79a', ground: '#c99a4b', sun: '#ffd9a0', sunPower: 1.8, ambient: '#ffe2c4',
     leaves: ['#e8762c', '#c9462f', '#f0b02f'], weather: '#e8862c', fall: 1.3, wind: 2.4, shot: '#a5662b', splash: ['#e8762c', '#f0b02f', '#c9462f'], wet: false},
 };
 export const BALLOONS = ['#ff5d7a', '#ffb22e', '#57d163', '#3fb6ff', '#b16cff'];

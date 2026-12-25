@@ -20,7 +20,7 @@ button:active{translate:0 3px;box-shadow:0 1px 0 #c99a2e}button:disabled{opacity
 .home{align-self:flex-start;color:#17325c;font-weight:800;text-decoration:none;padding:4px 0}
 
 nav{position:fixed;z-index:7;top:calc(6px + env(safe-area-inset-top));right:8px;display:flex;gap:6px}
-nav button{padding:4px 11px;min-height:40px}
+nav button{padding:4px 11px;min-height:40px;font-size:14px}
 #link{position:fixed;z-index:9;top:calc(54px + env(safe-area-inset-top));right:8px;width:min(360px,90%)}
 #hud{position:fixed;z-index:3;left:8px;top:calc(44px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:5px;pointer-events:none;width:200px}
 #round,#stats{background:#ffffffdd;border-radius:14px;padding:2px 10px;font-size:13px}
@@ -41,12 +41,12 @@ nav button{padding:4px 11px;min-height:40px}
 #stick{position:fixed;z-index:5;left:calc(14px + env(safe-area-inset-left));bottom:calc(78px + env(safe-area-inset-bottom));width:112px;height:112px;border-radius:50%;background:#ffffff55;border:2px solid #ffffffaa;touch-action:none;display:none}
 #stick i{position:absolute;left:32px;top:32px;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 4px 10px #17325c55}
 #actions{position:fixed;z-index:5;right:calc(10px + env(safe-area-inset-right));bottom:calc(78px + env(safe-area-inset-bottom));display:flex;flex-direction:column-reverse;gap:10px}
-#actions button{position:relative;width:58px;height:58px;border-radius:50%;padding:0;font-size:24px}
+#actions button{position:relative;width:58px;height:58px;border-radius:50%;padding:0;font-size:14px}
 #ammo{position:absolute;right:-4px;top:-6px;background:#e5566d;color:#fff;border-radius:12px;font:800 13px/20px system-ui;min-width:22px}
 #emotes{position:fixed;z-index:8;right:calc(76px + env(safe-area-inset-right));bottom:calc(78px + env(safe-area-inset-bottom));display:flex;gap:5px;background:#fffffff2;padding:6px;border-radius:20px}
-#emotes button{padding:0;width:44px;font-size:22px}
+#emotes button{padding:0 8px;font-size:13px}
 #belt{position:fixed;z-index:5;left:50%;translate:-50%;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;max-width:calc(100% - 16px);overflow-x:auto;padding:2px 2px 6px}
-#belt button{position:relative;flex:none;min-width:52px;height:54px;padding:2px 6px;background:#fff;box-shadow:0 4px 0 #9db6d8;font-size:22px;line-height:1}
+#belt button{position:relative;flex:none;min-width:52px;height:54px;padding:2px 8px;background:#fff;box-shadow:0 4px 0 #9db6d8;font-size:14px;line-height:1.2}
 #belt button small{display:block;font-size:10px}
 #belt button.on{background:#ffd966;box-shadow:0 4px 0 #c99a2e}
 #belt button.empty{opacity:.6}
@@ -54,7 +54,7 @@ nav button{padding:4px 11px;min-height:40px}
 #chat{position:fixed;z-index:8;display:flex;flex-direction:column;gap:6px;background:#ffffffee;border-radius:20px;padding:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));width:300px;height:min(300px,45%);box-shadow:0 10px 30px #0f234455}
 .bar{display:flex;justify-content:space-between;align-items:center;font-weight:800}.bar button{min-height:32px;padding:0 12px}
 #log{flex:1;overflow:auto;overflow-wrap:anywhere;font-size:14px}#log p{margin:2px 0}#log b{color:#c0364f}
-#chatOpen{position:fixed;z-index:7;right:8px;top:calc(52px + env(safe-area-inset-top));width:48px;height:48px;font-size:22px;padding:0;border-radius:50%}
+#chatOpen{position:fixed;z-index:7;right:8px;top:calc(52px + env(safe-area-inset-top));width:48px;height:48px;font-size:13px;padding:0;border-radius:50%}
 #badge{position:absolute;top:-6px;right:-4px;background:#e5566d;color:#fff;border-radius:12px;font:800 13px system-ui;padding:2px 7px}
 .chatting #chatOpen,#room:not(.chatting) #chat{display:none}
 
@@ -63,13 +63,13 @@ nav button{padding:4px 11px;min-height:40px}
 /* Phones: the chat drawer sits at the top so the player and controls stay visible. */
 @media(max-width:700px){
  #chat{left:8px;right:8px;width:auto;bottom:auto;top:calc(52px + env(safe-area-inset-top));height:min(230px,30%);background:#ffffffd9}
- nav span{display:none}header b{max-width:38%}
+ nav{gap:4px}nav button{padding:4px 8px;font-size:13px}header b{max-width:30%}
  #belt{left:8px;translate:none;right:8px}
 }
 @media(max-height:500px){
  #hud{width:170px}#event{top:54px}#banner{top:22%}
  #stick{bottom:calc(12px + env(safe-area-inset-bottom));width:100px;height:100px}#stick i{left:26px;top:26px}
- #actions{bottom:calc(8px + env(safe-area-inset-bottom));gap:6px}#actions button{width:48px;height:48px;font-size:20px}
+ #actions{bottom:calc(8px + env(safe-area-inset-bottom));gap:6px}#actions button{width:48px;height:48px;font-size:12px}
  #belt{max-width:calc(100% - 270px)}#belt button{height:46px;min-width:44px}
  #chat{right:66px;left:auto;width:260px;top:50px;bottom:auto;height:55%}
  .panel{max-height:92%}

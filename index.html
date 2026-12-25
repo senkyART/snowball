@@ -23,7 +23,7 @@ button:active,.rooms:active{translate:0 3px;box-shadow:none}button:disabled{opac
 </style></head><body><i class="moon"></i><i class="cabin"></i>
 <main>
 <section>
-<h1>❄️ Snowball Fight</h1>
+<h1>Snowball Fight</h1>
 <p>Snowballs, water balloons and more: a 3D party game with your friends.</p>
 <a class="rooms" id="rooms" href="/rooms/">Play the 3D season games</a>
 </section>
@@ -34,8 +34,8 @@ button:active,.rooms:active{translate:0 3px;box-shadow:none}button:disabled{opac
 <input id="link" readonly hidden aria-label="Invite link">
 <input id="name" maxlength="16" placeholder="Your name">
 <input id="msg" maxlength="80" placeholder="Message inside your snowball">
-<button id="go" disabled>Throw snowball ⚪</button>
-<button id="test">Test it on my screen 👀</button>
+<button id="go" disabled>Throw snowball</button>
+<button id="test">Test it on my screen</button>
 <p id="note" aria-live="polite"></p>
 </section>
 </main>
@@ -84,7 +84,7 @@ ground.onpointermove=e=>{if(held){held.x=e.clientX;held.y=e.clientY;held.r=Math.
 ground.onpointercancel=()=>held=null;
 ground.onpointerup=()=>{if(!held)return;const b=held;held=null;if(b.y>H-170)return;document.activeElement.blur();
 const d={name:$('name').value.trim()||'A friend',text:$('msg').value.trim()},friends=conns.filter(c=>c.open);
-if(friends.length){away={...b,t:performance.now()};friends.forEach(c=>c.send(d));$('note').textContent='Snowball sent! ❄️'}else explode(d.name,d.text||'Hello!')};
+if(friends.length){away={...b,t:performance.now()};friends.forEach(c=>c.send(d));$('note').textContent='Snowball sent!'}else explode(d.name,d.text||'Hello!')};
 function drawGround(now){pile.forEach((h,i)=>pile[i]=h+(55+Math.sin(i*.7)*9-h)*.003);
 const q=g.createLinearGradient(0,H-80,0,H);q.addColorStop(0,'#fff');q.addColorStop(1,'#b9d2f0');g.fillStyle=q;g.beginPath();g.moveTo(0,H);pile.forEach((h,i)=>g.lineTo(i*W/40,H-h));g.lineTo(W,H);g.fill();
 if(held)shade(held.x,held.y,held.r);
@@ -102,7 +102,7 @@ drawGround(now);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 document.querySelector('main').style.transition='opacity 1s';
 function status(){conns=conns.filter(c=>c.open);$('go').disabled=!conns.length;
-$('status').textContent=conns.length?`${conns.length} friend(s) connected 🎉`:'Waiting for a friend… keep this page open.'}
+$('status').textContent=conns.length?`${conns.length} friend(s) connected`:'Waiting for a friend… keep this page open.'}
 function join(c){c.on('open',()=>{conns.push(c);status()});
 c.on('data',d=>{if(!d||typeof d.text!=='string')return;const n=String(d.name).slice(0,16),t=d.text.slice(0,80);explode(n,t);
 if(!room)conns.filter(o=>o!==c&&o.open).forEach(o=>o.send({name:n,text:t}))});
@@ -122,7 +122,7 @@ $('test').onclick=()=>document.activeElement.blur()||explode($('name').value.tri
 let last=0;
 $('go').onclick=()=>{document.activeElement.blur();if(Date.now()-last<1000)return;last=Date.now();
 const d={name:$('name').value.trim()||'A friend',text:$('msg').value.trim()};
-conns.filter(c=>c.open).forEach(c=>c.send(d));$('note').textContent='Snowball sent! ❄️';$('msg').value=''};
+conns.filter(c=>c.open).forEach(c=>c.send(d));$('note').textContent='Snowball sent!';$('msg').value=''};
 // Carry the name over to the snow rooms.
 try{$('name').value=localStorage.getItem('mp_pname')||''}catch{}
 $('name').addEventListener('change',()=>{try{localStorage.setItem('mp_pname',$('name').value)}catch{}});

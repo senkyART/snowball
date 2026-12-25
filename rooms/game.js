@@ -54,7 +54,7 @@ export function createGame(net) {
       const down = !d.alive && d.taken >= 30, watching = !d.alive && !down;
       if (down && !p.c.down) sfx.play('faint');
       p.c.down = down;
-      p.tag.querySelector('span').textContent = (watching ? '👀 ' : d.host ? '👑 ' : '') + d.name + (d.here ? '' : ' 💤');
+      p.tag.querySelector('span').textContent = d.name + (watching ? ' (watching)' : d.host ? ' (host)' : '') + (d.here ? '' : ' (away)');
       p.tag.classList.toggle('t0', d.teams && d.team === 0); p.tag.classList.toggle('t1', d.teams && d.team === 1);
       p.tag.querySelector('b').style.width = clamp(100 - d.taken / 30 * 100, 0, 100) + '%';
       p.tag.querySelector('i').hidden = !d.health;
@@ -75,7 +75,7 @@ export function createGame(net) {
   function emote(id, name) {
     const p = players.get(id); if (!p || p.c.down) return;
     p.c.emote = name; p.c.emoteT = 2;
-    say(id, {wave: '👋', happy: '🎉', laugh: '😂', sad: '😢', love: '❤️'}[name] || '');
+    say(id, {wave: 'Hi!', happy: 'Yay!', laugh: 'Haha!', sad: 'Aww…', love: 'Love it!'}[name] || '');
   }
 
   // ---------- projectiles ----------
@@ -114,13 +114,13 @@ export function createGame(net) {
   // A hit the server confirmed: react on every screen.
   function hitFx(h) {
     const p = players.get(h.victim); if (!p) return;
-    if (h.shield) { say(h.victim, '🛡️ Blocked!'); world.burst(p.x, 1.4, p.z, ['#ffe36b'], 20, 3, .1); return; }
+    if (h.shield) { say(h.victim, 'Blocked!'); world.burst(p.x, 1.4, p.z, ['#ffe36b'], 20, 3, .1); return; }
     p.c.hitT = .8;
     if (SEASONS[world.season].wet) p.c.wet = 4;
-    if (h.frozen) { p.c.frozen = h.frozen / 1000; say(h.victim, '🥶 Frozen!', 2.5); sfx.play('freeze'); }
-    else say(h.victim, (SEASONS[world.season].wet ? ['Splash! 💦', 'I’m soaked! 😆', 'Hey! 😂', 'Brrr! 💧'] : ['Oof! 😵', 'Hey! 😂', 'Splat! 🤭', 'Brrr! 🥶'])[Math.random() * 4 | 0]);
+    if (h.frozen) { p.c.frozen = h.frozen / 1000; say(h.victim, 'Frozen!', 2.5); sfx.play('freeze'); }
+    else say(h.victim, (SEASONS[world.season].wet ? ['Splash!', 'I’m soaked!', 'Hey!', 'Brrr!'] : ['Oof!', 'Hey!', 'Splat!', 'Brrr!'])[Math.random() * 4 | 0]);
     world.burst(p.x, 1.5, p.z, SEASONS[world.season].splash, 18, 3, .1);
-    if (h.out) { p.c.down = true; sfx.play('faint'); say(h.victim, '💫 Out!', 3); }
+    if (h.out) { p.c.down = true; sfx.play('faint'); say(h.victim, 'Out!', 3); }
     if (h.victim === net.id) { sfx.play('ouch'); shake = .25; navigator.vibrate?.(h.out ? [200, 80, 200] : 90); }
   }
 
